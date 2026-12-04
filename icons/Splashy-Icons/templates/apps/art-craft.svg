@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<polygon points="12,3.2 19.8,7.6 19.8,16.4 12,20.8 4.2,16.4 4.2,7.6" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+        <path d="M8 16l4-8.5L16 16" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <line x1="9.6" y1="13.2" x2="14.4" y2="13.2" stroke="{{iconAccent}}" stroke-width="1.5"/>
+</svg>

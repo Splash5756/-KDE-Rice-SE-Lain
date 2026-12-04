@@ -1,0 +1,20 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Splashy Suite"
+      }
+    ],
+    "Category": "Application Launchers",
+    "Description": "Global-shortcut terminal command & application quick runner widget (auto-clears on Enter)",
+    "Description[tr]": "Global kısayol (Super+Space vb.) destekli, terminal görünümlü hızlı komut ve uygulama çalıştırıcı",
+    "Icon": "system-run",
+    "Id": "Widget.Splashy.QuickRun",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy QuickRun",
+    "Name[tr]": "Splashy Hızlı Çalıştır",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

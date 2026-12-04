@@ -1,0 +1,20 @@
+[Icon Theme]
+Name=Splashy Icons
+Name[tr]=Splashy İkon Seti
+Comment=Minimal monochrome/lavender wireframe SVG icons synced with App.Splashy.ThemeManager
+Inherits=breeze-dark,breeze,hicolor
+Directories=scalable/apps,scalable/status
+
+[scalable/apps]
+Size=48
+MinSize=16
+MaxSize=256
+Context=Applications
+Type=Scalable
+
+[scalable/status]
+Size=24
+MinSize=16
+MaxSize=64
+Context=Status
+Type=Scalable

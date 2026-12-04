@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<splashy-theme name="Frutiger Aero Glass" id="aero-glass" version="1">
+  <palette>
+    <color key="background">#0b1a2a</color>
+    <color key="surface">#183652</color>
+    <color key="border">#59a7e0</color>
+    <color key="borderStrong">#b5e2ff</color>
+    <color key="text">#f2f9ff</color>
+    <color key="textSecondary">#c7e5ff</color>
+    <color key="muted">#7fb3d9</color>
+    <color key="accent">#6ce0ff</color>
+    <color key="barFill">#6ce0ff</color>
+    <color key="barTrack">#132a40</color>
+    <color key="chartLine">#8ceeff</color>
+    <color key="chartFill">#28689c</color>
+    <color key="chartGrid">#1b3e5e</color>
+    <color key="warning">#ffd56b</color>
+    <color key="critical">#ff708d</color>
+    <ramp>#122b42,#1c4466,#29628f,#3d86bf,#5cb0e6,#8cd4ff,#d4f1ff</ramp>
+  </palette>
+  <typography>
+    <monoFont>DejaVu Sans Mono</monoFont>
+    <serifFont>Liberation Serif</serifFont>
+    <baseFontSize>10</baseFontSize>
+    <titleFontSize>10</titleFontSize>
+    <clockFontSize>56</clockFontSize>
+  </typography>
+  <frame style="box" borderWidth="1" cornerAccent="true" cornerThickness="2" cornerLength="14" overflowMode="expand" cornerRadius="10" padding="12" backgroundOpacity="0.55" showTitle="true" showFooter="true"/>
+  <charts barStyle="line" barHeight="6" barSegments="10" lineWidth="2.0" fillArea="true" pieInnerRatio="0.52" showGrid="true"/>
+  <panel background="#2d5a85" backgroundBottom="#12273d" backgroundOpacity="0.82" hoverColor="#3d7bb3" activeColor="#59a7e0" borderColor="#a8deff" borderWidth="1" cornerRadius="12" glossOpacity="0.34" paddingX="12" paddingY="5" separatorColor="#59a7e0"/>
+</splashy-theme>

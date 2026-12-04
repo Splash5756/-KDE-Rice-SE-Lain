@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Splashy Theme Manager
+Name[tr]=Splashy Tema Yöneticisi
+Comment=Central XML/HTML theme and palette manager for all Splashy widgets
+Comment[tr]=Tüm Splashy widget'ları için merkezi XML/HTML tema ve palet yöneticisi
+Exec=splashy-theme-manager
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;Qt;KDE;
+StartupWMClass=App.Splashy.ThemeManager

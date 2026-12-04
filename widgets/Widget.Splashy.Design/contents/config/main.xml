@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="designMode" type="String"><default>svg</default></entry>
+    <entry name="contentText" type="String"><default><![CDATA[<div style="font-family:{{monoFont}}; font-size:16px; letter-spacing:3px; color:{{textSecondary}};">serial <span style="color:{{muted}};">experiments</span></div><div style="font-family:{{serifFont}}; font-size:56px; color:{{text}};">lain</div>]]></default></entry>
+    <entry name="externalFilePath" type="String"><default>~/.local/share/splashy/assets/lain-logo.svg</default></entry>
+    <entry name="alignment" type="String"><default>left</default></entry>
+    <entry name="fontSizeOverride" type="Int"><default>14</default></entry>
+    <entry name="useSerifFont" type="Bool"><default>false</default></entry>
+    <entry name="lineOrientation" type="String"><default>horizontal</default></entry>
+    <entry name="lineStyle" type="String"><default>solid</default></entry>
+    <entry name="lineThickness" type="Int"><default>1</default></entry>
+    <entry name="lineColorToken" type="String"><default>borderStrong</default></entry>
+    <entry name="lineLabel" type="String"><default></default></entry>
+    <entry name="swatchWidth" type="Int"><default>22</default></entry>
+    <entry name="swatchHeight" type="Int"><default>8</default></entry>
+    <entry name="swatchSpacing" type="Int"><default>4</default></entry>
+    <entry name="widgetOpacity" type="Double"><default>1.0</default></entry>
+    <entry name="rotationAngle" type="Int"><default>0</default></entry>
+  </group>
+  <group name="Theme">
+    <entry name="customThemePath" type="String"><default></default></entry>
+    <entry name="pollRateMs" type="Int"><default>2000</default></entry>
+    <entry name="sleepOnLock" type="Bool"><default>true</default></entry>
+    <entry name="sleepOnFullscreen" type="Bool"><default>true</default></entry>
+    <entry name="sleepOnMaximized" type="Bool"><default>true</default></entry>
+    <entry name="titleOverride" type="String"><default></default></entry>
+    <entry name="footerOverride" type="String"><default></default></entry>
+    <entry name="frameStyleOverride" type="String"><default></default></entry>
+    <entry name="overflowModeOverride" type="String"><default></default></entry>
+    <entry name="cornerRadiusOverride" type="Int"><default>-1</default></entry>
+  </group>
+</kcfg>

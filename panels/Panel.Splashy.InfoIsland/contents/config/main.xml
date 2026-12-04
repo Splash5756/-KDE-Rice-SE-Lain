@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="customThemePath" type="String"><default></default></entry>
+    <entry name="showClock" type="Bool"><default>true</default></entry>
+    <entry name="clockFormat" type="String"><default>HH:mm · dd.MM</default></entry>
+    <entry name="showWeather" type="Bool"><default>true</default></entry>
+    <entry name="weatherPluginPath" type="String"><default></default></entry>
+    <entry name="weatherLocation" type="String"><default>Istanbul</default></entry>
+    <entry name="weatherLanguage" type="String"><default>tr</default></entry>
+    <entry name="showNotifications" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

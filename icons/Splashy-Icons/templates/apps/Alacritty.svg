@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 3L4.5 20h3.3l4.2-9.8L16.2 20h3.3L12 3z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <polygon points="12,13.5 10.2,17.8 12,21 13.8,17.8" stroke="{{iconAccent}}" stroke-width="1.5"/>
+</svg>

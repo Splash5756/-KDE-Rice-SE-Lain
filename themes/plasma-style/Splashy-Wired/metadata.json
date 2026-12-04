@@ -1,0 +1,16 @@
+{
+  "KPackageStructure": "Plasma/Theme",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Splashy Suite"
+      }
+    ],
+    "Description": "Splashy transparent-panel & purplish minimal popup Plasma 6 desktop style",
+    "Description[tr]": "Parçalı ada panelleri için şeffaf bar ve morumsu minimal popup destekli Splashy Plasma 6 stili",
+    "Id": "Splashy-Wired",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy Wired",
+    "Version": "1.0.0"
+  }
+}

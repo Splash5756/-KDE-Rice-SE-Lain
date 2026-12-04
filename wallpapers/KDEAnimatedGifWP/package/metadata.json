@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "KDEAnimatedGifWP"
+            }
+        ],
+        "Category": "",
+        "Description": "Ultra-lightweight C++ animated GIF wallpaper with QRhi partial GPU upload, fullscreen pause, and lock-screen RAM/VRAM purge",
+        "Description[tr]": "QRhi kısmi GPU yüklemeli, tam ekranda durdurmalı ve kilit ekranında RAM/VRAM boşaltmalı ultra optimize C++ hareketli GIF duvar kâğıdı",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "com.kdeanimatedgifwp.wallpaper",
+        "License": "GPL-2.0-or-later",
+        "Name": "Animated GIF (Optimized C++)",
+        "Name[tr]": "Hareketli GIF (Optimize C++)",
+        "Version": "1.0.0"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

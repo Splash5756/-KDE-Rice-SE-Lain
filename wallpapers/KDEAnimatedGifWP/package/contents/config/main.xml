@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="GifPath" type="String">
+      <label>Path or file URL of the animated GIF wallpaper</label>
+      <default></default>
+    </entry>
+    <entry name="FillMode" type="Int">
+      <label>Fill mode: 0=Crop, 1=Fit, 2=Stretch, 3=Center, 4=Tile</label>
+      <default>0</default>
+    </entry>
+    <entry name="SmoothScaling" type="Bool">
+      <label>Use linear filtering (disable for crisp pixel-art nearest-neighbor scaling)</label>
+      <default>true</default>
+    </entry>
+    <entry name="BackgroundColor" type="Color">
+      <label>Background color used for letterboxing, transparent GIFs, and suspended state</label>
+      <default>#000000</default>
+    </entry>
+    <entry name="PlaybackSpeed" type="Double">
+      <label>Playback speed multiplier</label>
+      <default>1.0</default>
+    </entry>
+    <entry name="MaxFps" type="Int">
+      <label>Maximum FPS cap (0 = original GIF timing)</label>
+      <default>30</default>
+    </entry>
+    <entry name="PauseOnFullscreen" type="Bool">
+      <label>Pause playback when a fullscreen window is active on this screen</label>
+      <default>true</default>
+    </entry>
+    <entry name="PauseOnMaximized" type="Bool">
+      <label>Pause playback when a maximized window is active on this screen</label>
+      <default>true</default>
+    </entry>
+    <entry name="PauseOnAnyWindow" type="Bool">
+      <label>Pause playback whenever any non-minimized window is open on this screen</label>
+      <default>false</default>
+    </entry>
+    <entry name="PauseOnBattery" type="Bool">
+      <label>Pause playback when running on battery power</label>
+      <default>true</default>
+    </entry>
+    <entry name="ReleaseOnLock" type="Bool">
+      <label>Purge RAM and VRAM completely while screen is locked or system sleeps</label>
+      <default>true</default>
+    </entry>
+    <entry name="ReleaseOnFullscreen" type="Bool">
+      <label>Purge RAM and VRAM after a delay while a fullscreen app/game is running</label>
+      <default>true</default>
+    </entry>
+    <entry name="FullscreenReleaseDelaySec" type="Int">
+      <label>Seconds to wait in fullscreen before purging VRAM/RAM</label>
+      <default>5</default>
+    </entry>
+  </group>
+</kcfg>

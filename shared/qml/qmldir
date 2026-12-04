@@ -1,0 +1,10 @@
+module splashy
+plugin splashycore
+SplashyLifecycle 1.0 SplashyLifecycle.qml
+SplashyFrame 1.0 SplashyFrame.qml
+SplashyPanelIsland 1.0 SplashyPanelIsland.qml
+SplashySlider 1.0 SplashySlider.qml
+SplashyBar 1.0 SplashyBar.qml
+SplashyLineChart 1.0 SplashyLineChart.qml
+SplashyPieChart 1.0 SplashyPieChart.qml
+SplashyCommonConfig 1.0 SplashyCommonConfig.qml

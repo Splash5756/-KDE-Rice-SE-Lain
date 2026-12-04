@@ -1,0 +1,20 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Splashy Suite"
+      }
+    ],
+    "Category": "Multimedia",
+    "Description": "Splashy MPRIS2 media player widget with XML/HTML theming and sleep awareness",
+    "Description[tr]": "XML/HTML tema ve akıllı uyku destekli Splashy MPRIS2 medya oynatıcı",
+    "Icon": "media-playback-start",
+    "Id": "Widget.Splashy.MediaPlayer",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy MediaPlayer",
+    "Name[tr]": "Splashy Medya Oynatıcı",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

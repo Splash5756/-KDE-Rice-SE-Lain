@@ -1,0 +1,528 @@
+#include "SplashySystemControl.h"
+
+#include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QSet>
+#include <QStandardPaths>
+#include <QSysInfo>
+#include <QUrl>
+#include <algorithm>
+#include <pwd.h>
+#include <unistd.h>
+
+namespace {
+QString readSmallFile(const QString &path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return {};
+    return QString::fromUtf8(f.readAll()).trimmed();
+}
+
+QString runQuick(const QString &prog, const QStringList &args, int timeoutMs = 400) {
+    QProcess p;
+    p.start(prog, args);
+    if (!p.waitForFinished(timeoutMs)) {
+        p.kill();
+        return {};
+    }
+    return QString::fromUtf8(p.readAllStandardOutput()).trimmed();
+}
+} // namespace
+
+SplashySystemControl::SplashySystemControl(QObject *parent)
+    : QObject(parent) {
+    detectBacklight();
+
+    QDir psDir(QStringLiteral("/sys/class/power_supply"));
+    for (const QString &e : psDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const QString base = psDir.filePath(e);
+        if (readSmallFile(base + QStringLiteral("/type")) == QStringLiteral("Battery")) {
+            m_batteryDir = base;
+            m_batteryPresent = true;
+            break;
+        }
+    }
+
+    reloadApps();
+    refreshUserInfo();
+
+    connect(&m_timer, &QTimer::timeout, this, &SplashySystemControl::refreshNow);
+    m_timer.setInterval(m_pollRateMs);
+    if (m_active) {
+        refreshNow();
+        m_timer.start();
+    }
+}
+
+void SplashySystemControl::detectBacklight() {
+    QDir blDir(QStringLiteral("/sys/class/backlight"));
+    const QStringList entries = blDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    if (!entries.isEmpty()) {
+        m_backlightDir = blDir.filePath(entries.first());
+        bool ok = false;
+        const int mx = readSmallFile(m_backlightDir + QStringLiteral("/max_brightness")).toInt(&ok);
+        if (ok && mx > 0) {
+            m_backlightMax = mx;
+            m_brightnessAvailable = true;
+        }
+    }
+}
+
+void SplashySystemControl::setActive(bool a) {
+    if (m_active == a) return;
+    m_active = a;
+    if (m_active) {
+        refreshNow();
+        m_timer.start(m_pollRateMs);
+    } else {
+        m_timer.stop();
+    }
+    emit activeChanged();
+}
+
+void SplashySystemControl::setPollRateMs(int ms) {
+    const int c = qBound(1000, ms, 60000);
+    if (m_pollRateMs == c) return;
+    m_pollRateMs = c;
+    m_timer.setInterval(m_pollRateMs);
+    emit configChanged();
+}
+
+void SplashySystemControl::refreshNow() {
+    readBattery();
+    readBrightness();
+    readAudio();
+    readNetworkAndBt();
+    readPowerProfile();
+    emit updated();
+}
+
+void SplashySystemControl::readBattery() {
+    if (!m_batteryPresent || m_batteryDir.isEmpty()) return;
+    m_batteryPercent = readSmallFile(m_batteryDir + QStringLiteral("/capacity")).toInt();
+    m_batteryStatus = readSmallFile(m_batteryDir + QStringLiteral("/status"));
+}
+
+void SplashySystemControl::readBrightness() {
+    if (!m_brightnessAvailable || m_backlightDir.isEmpty()) return;
+    const int cur = readSmallFile(m_backlightDir + QStringLiteral("/brightness")).toInt();
+    m_brightness = qBound(0, int(qRound(100.0 * cur / m_backlightMax)), 100);
+}
+
+void SplashySystemControl::readAudio() {
+    const QString volOut = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-sink-volume"), QStringLiteral("@DEFAULT_SINK@")});
+    static const QRegularExpression pctRe(QStringLiteral("(\\d+)%"));
+    const auto m = pctRe.match(volOut);
+    if (m.hasMatch()) m_volume = qBound(0, m.captured(1).toInt(), 150);
+
+    const QString muteOut = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-sink-mute"), QStringLiteral("@DEFAULT_SINK@")});
+    m_muted = muteOut.contains(QStringLiteral("yes"), Qt::CaseInsensitive);
+}
+
+void SplashySystemControl::readNetworkAndBt() {
+    const QString radio = runQuick(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi")});
+    m_wifiEnabled = (radio == QStringLiteral("enabled"));
+    if (m_wifiEnabled) {
+        const QString act = runQuick(QStringLiteral("nmcli"), {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("ACTIVE,SSID"), QStringLiteral("dev"), QStringLiteral("wifi")});
+        m_wifiName.clear();
+        for (const QString &line : act.split('\n')) {
+            if (line.startsWith(QStringLiteral("yes:"))) {
+                m_wifiName = line.mid(4).trimmed();
+                break;
+            }
+        }
+    } else {
+        m_wifiName.clear();
+    }
+
+    const QString bt = runQuick(QStringLiteral("bluetoothctl"), {QStringLiteral("show")});
+    m_bluetoothEnabled = bt.contains(QStringLiteral("Powered: yes"));
+}
+
+void SplashySystemControl::readPowerProfile() {
+    const QString p = runQuick(QStringLiteral("powerprofilesctl"), {QStringLiteral("get")});
+    if (!p.isEmpty()) m_powerProfile = p;
+}
+
+void SplashySystemControl::setVolume(int percent) {
+    const int v = qBound(0, percent, 150);
+    m_volume = v;
+    QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-sink-volume"), QStringLiteral("@DEFAULT_SINK@"), QString::number(v) + QStringLiteral("%")});
+    emit updated();
+}
+
+void SplashySystemControl::toggleMute() {
+    m_muted = !m_muted;
+    QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-sink-mute"), QStringLiteral("@DEFAULT_SINK@"), QStringLiteral("toggle")});
+    emit updated();
+}
+
+void SplashySystemControl::setBrightness(int percent) {
+    const int v = qBound(5, percent, 100);
+    m_brightness = v;
+    // Prefer KDE Solid PowerManagement D-Bus (works without root or udev rules!)
+    QDBusInterface iface(
+        QStringLiteral("org.kde.Solid.PowerManagement"),
+        QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
+        QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
+        QDBusConnection::sessionBus());
+    if (iface.isValid()) {
+        const int maxVal = iface.call(QStringLiteral("brightnessMax")).arguments().value(0).toInt();
+        if (maxVal > 0) {
+            iface.asyncCall(QStringLiteral("setBrightness"), int(qRound(double(v) * maxVal / 100.0)));
+            emit updated();
+            return;
+        }
+    }
+    if (!QStandardPaths::findExecutable(QStringLiteral("brightnessctl")).isEmpty()) {
+        QProcess::startDetached(QStringLiteral("brightnessctl"), {QStringLiteral("set"), QString::number(v) + QStringLiteral("%")});
+    }
+    emit updated();
+}
+
+void SplashySystemControl::toggleWifi() {
+    const bool next = !m_wifiEnabled;
+    m_wifiEnabled = next;
+    QProcess::startDetached(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi"), next ? QStringLiteral("on") : QStringLiteral("off")});
+    emit updated();
+}
+
+void SplashySystemControl::toggleBluetooth() {
+    const bool next = !m_bluetoothEnabled;
+    m_bluetoothEnabled = next;
+    QProcess::startDetached(QStringLiteral("bluetoothctl"), {QStringLiteral("power"), next ? QStringLiteral("on") : QStringLiteral("off")});
+    emit updated();
+}
+
+void SplashySystemControl::scanWifi() {
+    const QString out = runQuick(
+        QStringLiteral("nmcli"),
+        {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("IN-USE,SSID,SIGNAL,SECURITY"), QStringLiteral("dev"), QStringLiteral("wifi"), QStringLiteral("list")},
+        2500);
+    QVariantList list;
+    QSet<QString> seen;
+    for (const QString &line : out.split('\n', Qt::SkipEmptyParts)) {
+        // Format: *:MyWifi:85:WPA2
+        const QStringList parts = line.split(':');
+        if (parts.size() < 4) continue;
+        const bool inUse = (parts[0].trimmed() == QStringLiteral("*"));
+        const QString ssid = parts[1].trimmed();
+        if (ssid.isEmpty() || seen.contains(ssid)) continue;
+        seen.insert(ssid);
+        const int signal = parts[2].toInt();
+        const QString sec = parts.mid(3).join(':').trimmed();
+
+        QVariantMap m;
+        m[QStringLiteral("ssid")] = ssid;
+        m[QStringLiteral("active")] = inUse;
+        m[QStringLiteral("signal")] = signal;
+        m[QStringLiteral("secured")] = !sec.isEmpty() && sec != QStringLiteral("--");
+        list.append(m);
+    }
+    std::sort(list.begin(), list.end(), [](const QVariant &a, const QVariant &b) {
+        const auto ma = a.toMap(), mb = b.toMap();
+        if (ma[QStringLiteral("active")].toBool() != mb[QStringLiteral("active")].toBool())
+            return ma[QStringLiteral("active")].toBool();
+        return ma[QStringLiteral("signal")].toInt() > mb[QStringLiteral("signal")].toInt();
+    });
+    m_wifiNetworks = list;
+    emit listsUpdated();
+}
+
+void SplashySystemControl::connectWifi(const QString &ssid, const QString &password) {
+    if (ssid.trimmed().isEmpty()) return;
+    QStringList args = {QStringLiteral("dev"), QStringLiteral("wifi"), QStringLiteral("connect"), ssid};
+    if (!password.isEmpty()) {
+        args << QStringLiteral("password") << password;
+    }
+    m_actionStatus = QStringLiteral("Bağlanılıyor: ") + ssid;
+    emit listsUpdated();
+
+    auto *proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this, proc, ssid](int code, QProcess::ExitStatus) {
+        m_actionStatus = (code == 0) ? (QStringLiteral("Bağlandı: ") + ssid) : QStringLiteral("Bağlanamadı (şifre gerekebilir)");
+        refreshNow();
+        scanWifi();
+        proc->deleteLater();
+    });
+    proc->start(QStringLiteral("nmcli"), args);
+}
+
+void SplashySystemControl::disconnectWifi() {
+    const QString dev = runQuick(QStringLiteral("nmcli"), {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("DEVICE,TYPE"), QStringLiteral("dev")});
+    for (const QString &line : dev.split('\n')) {
+        if (line.endsWith(QStringLiteral(":wifi"))) {
+            const QString iface = line.section(':', 0, 0);
+            QProcess::startDetached(QStringLiteral("nmcli"), {QStringLiteral("dev"), QStringLiteral("disconnect"), iface});
+            break;
+        }
+    }
+    QTimer::singleShot(600, this, [this]() { refreshNow(); scanWifi(); });
+}
+
+void SplashySystemControl::refreshBluetoothDevices() {
+    const QString paired = runQuick(QStringLiteral("bluetoothctl"), {QStringLiteral("devices")}, 1000);
+    const QString connOut = runQuick(QStringLiteral("bluetoothctl"), {QStringLiteral("devices"), QStringLiteral("Connected")}, 1000);
+    QVariantList list;
+    for (const QString &line : paired.split('\n', Qt::SkipEmptyParts)) {
+        if (!line.startsWith(QStringLiteral("Device "))) continue;
+        const QString rest = line.mid(7).trimmed();
+        const QString mac = rest.section(' ', 0, 0);
+        const QString name = rest.section(' ', 1).trimmed();
+        if (mac.isEmpty()) continue;
+        QVariantMap m;
+        m[QStringLiteral("mac")] = mac;
+        m[QStringLiteral("name")] = name.isEmpty() ? mac : name;
+        m[QStringLiteral("connected")] = connOut.contains(mac);
+        list.append(m);
+    }
+    m_bluetoothDevices = list;
+    emit listsUpdated();
+}
+
+void SplashySystemControl::toggleBluetoothDevice(const QString &mac, bool connected) {
+    if (mac.isEmpty()) return;
+    const QString verb = connected ? QStringLiteral("disconnect") : QStringLiteral("connect");
+    m_actionStatus = connected ? QStringLiteral("Bağlantı kesiliyor...") : QStringLiteral("Bağlanılıyor...");
+    emit listsUpdated();
+    auto *proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this, proc](int, QProcess::ExitStatus) {
+        m_actionStatus.clear();
+        refreshBluetoothDevices();
+        proc->deleteLater();
+    });
+    proc->start(QStringLiteral("bluetoothctl"), {verb, mac});
+}
+
+void SplashySystemControl::refreshAudioSinks() {
+    const QString defSink = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-default-sink")}, 600);
+    const QString raw = runQuick(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sinks")}, 1000);
+    QVariantList list;
+    QString curName, curDesc;
+    auto flush = [&]() {
+        if (curName.isEmpty()) return;
+        QVariantMap m;
+        m[QStringLiteral("name")] = curName;
+        m[QStringLiteral("label")] = curDesc.isEmpty() ? curName : curDesc;
+        m[QStringLiteral("active")] = (curName == defSink);
+        list.append(m);
+        curName.clear();
+        curDesc.clear();
+    };
+    for (const QString &line : raw.split('\n')) {
+        const QString t = line.trimmed();
+        if (t.startsWith(QStringLiteral("Sink #"))) {
+            flush();
+        } else if (t.startsWith(QStringLiteral("Name:"))) {
+            curName = t.mid(5).trimmed();
+        } else if (t.startsWith(QStringLiteral("Description:"))) {
+            curDesc = t.mid(12).trimmed();
+        }
+    }
+    flush();
+    m_audioSinks = list;
+    emit listsUpdated();
+}
+
+void SplashySystemControl::setDefaultSink(const QString &sinkName) {
+    if (sinkName.isEmpty()) return;
+    QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-default-sink"), sinkName});
+    QTimer::singleShot(250, this, [this]() { refreshNow(); refreshAudioSinks(); });
+}
+
+void SplashySystemControl::cyclePowerProfile() {
+    QString next = QStringLiteral("balanced");
+    if (m_powerProfile == QStringLiteral("power-saver")) next = QStringLiteral("balanced");
+    else if (m_powerProfile == QStringLiteral("balanced")) next = QStringLiteral("performance");
+    else next = QStringLiteral("power-saver");
+    m_powerProfile = next;
+    QProcess::startDetached(QStringLiteral("powerprofilesctl"), {QStringLiteral("set"), next});
+    emit updated();
+}
+
+void SplashySystemControl::powerAction(const QString &action) {
+    if (action == QStringLiteral("lock")) {
+        QProcess::startDetached(QStringLiteral("loginctl"), {QStringLiteral("lock-session")});
+    } else if (action == QStringLiteral("suspend")) {
+        QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("suspend")});
+    } else if (action == QStringLiteral("reboot")) {
+        QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
+    } else if (action == QStringLiteral("poweroff")) {
+        QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("poweroff")});
+    } else if (action == QStringLiteral("logout")) {
+        QProcess::startDetached(QStringLiteral("qdbus6"), {QStringLiteral("org.kde.Shutdown"), QStringLiteral("/Shutdown"), QStringLiteral("logout")});
+    }
+}
+
+void SplashySystemControl::launchThemeManager() {
+    const QString bin = QDir::homePath() + QStringLiteral("/.local/bin/splashy-theme-manager");
+    if (QFile::exists(bin)) {
+        QProcess::startDetached(bin, {});
+    } else {
+        QProcess::startDetached(QStringLiteral("splashy-theme-manager"), {});
+    }
+}
+
+void SplashySystemControl::openUserSettings() {
+    QProcess::startDetached(QStringLiteral("systemsettings"), {QStringLiteral("kcm_users")});
+}
+
+void SplashySystemControl::refreshUserInfo() {
+    QString uname = qEnvironmentVariable("USER");
+    QString fullName;
+    if (struct passwd *pw = getpwuid(getuid())) {
+        if (pw->pw_name && *pw->pw_name) uname = QString::fromLocal8Bit(pw->pw_name);
+        if (pw->pw_gecos && *pw->pw_gecos) {
+            fullName = QString::fromLocal8Bit(pw->pw_gecos).section(',', 0, 0).trimmed();
+        }
+    }
+    if (uname.isEmpty()) uname = QStringLiteral("user");
+    if (fullName.isEmpty()) {
+        fullName = uname;
+        fullName[0] = fullName[0].toUpper();
+    }
+    const QString host = QSysInfo::machineHostName();
+
+    QString avatarUrl;
+    const QString home = QDir::homePath();
+    const QStringList candidates = {
+        home + QStringLiteral("/.face.icon"),
+        home + QStringLiteral("/.face"),
+        QStringLiteral("/var/lib/AccountsService/icons/") + uname
+    };
+    for (const QString &cand : candidates) {
+        QFileInfo fi(cand);
+        if (fi.exists() && fi.size() > 0) {
+            avatarUrl = QUrl::fromLocalFile(fi.canonicalFilePath().isEmpty() ? fi.absoluteFilePath() : fi.canonicalFilePath()).toString();
+            break;
+        }
+    }
+
+    m_userName = uname;
+    m_userFullName = fullName;
+    m_userHost = host.isEmpty() ? QStringLiteral("localhost") : host;
+    m_userAvatarUrl = avatarUrl;
+    emit userChanged();
+}
+
+void SplashySystemControl::launchApp(const QString &execCmd, bool inTerminal) {
+    QString cleaned = execCmd;
+    static const QRegularExpression fieldCodes(QStringLiteral("%[uUfFdDnNickvm]"));
+    cleaned.remove(fieldCodes);
+    cleaned = cleaned.trimmed();
+    if (cleaned.isEmpty()) return;
+
+    if (inTerminal) {
+        QString term = QStringLiteral("alacritty");
+        for (const QString &cand : {QStringLiteral("alacritty"), QStringLiteral("konsole"), QStringLiteral("kitty")}) {
+            if (!QStandardPaths::findExecutable(cand).isEmpty()) { term = cand; break; }
+        }
+        QProcess::startDetached(term, {QStringLiteral("-e"), QStringLiteral("bash"), QStringLiteral("-ic"), cleaned});
+        return;
+    }
+
+    const QStringList args = QProcess::splitCommand(cleaned);
+    if (!args.isEmpty()) QProcess::startDetached(args.first(), args.mid(1));
+}
+
+void SplashySystemControl::reloadApps() {
+    QVariantList apps;
+    QSet<QString> seenNames;
+    QSet<QString> catSet;
+
+    const QStringList dirs = {
+        QDir::homePath() + QStringLiteral("/.local/share/applications"),
+        QStringLiteral("/usr/share/applications")
+    };
+
+    auto mapCategory = [](const QString &raw) -> QString {
+        if (raw.contains(QStringLiteral("Game"))) return QStringLiteral("Oyun");
+        if (raw.contains(QStringLiteral("Development"))) return QStringLiteral("Geliştirme");
+        if (raw.contains(QStringLiteral("Network"))) return QStringLiteral("İnternet");
+        if (raw.contains(QStringLiteral("Audio")) || raw.contains(QStringLiteral("Video")) || raw.contains(QStringLiteral("Multimedia"))) return QStringLiteral("Medya");
+        if (raw.contains(QStringLiteral("Graphics"))) return QStringLiteral("Grafik");
+        if (raw.contains(QStringLiteral("Office"))) return QStringLiteral("Ofis");
+        if (raw.contains(QStringLiteral("System")) || raw.contains(QStringLiteral("Settings"))) return QStringLiteral("Sistem");
+        return QStringLiteral("Araçlar");
+    };
+
+    for (const QString &dirPath : dirs) {
+        QDir dir(dirPath);
+        if (!dir.exists()) continue;
+        for (const QString &file : dir.entryList({QStringLiteral("*.desktop")}, QDir::Files)) {
+            QFile f(dir.filePath(file));
+            if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) continue;
+            const QStringList lines = QString::fromUtf8(f.readAll()).split('\n');
+            bool inEntry = false, noDisplay = false, hidden = false, term = false;
+            QString name, generic, exec, icon, cats;
+
+            for (const QString &rawLine : lines) {
+                const QString line = rawLine.trimmed();
+                if (line.startsWith('[')) { inEntry = (line == QStringLiteral("[Desktop Entry]")); continue; }
+                if (!inEntry || line.isEmpty() || line.startsWith('#')) continue;
+                const int eq = line.indexOf('=');
+                if (eq <= 0) continue;
+                const QString k = line.left(eq).trimmed();
+                const QString v = line.mid(eq + 1).trimmed();
+
+                if (k == QStringLiteral("Name") && name.isEmpty()) name = v;
+                else if (k == QStringLiteral("GenericName") && generic.isEmpty()) generic = v;
+                else if (k == QStringLiteral("Exec") && exec.isEmpty()) exec = v;
+                else if (k == QStringLiteral("Icon") && icon.isEmpty()) icon = v;
+                else if (k == QStringLiteral("Categories") && cats.isEmpty()) cats = v;
+                else if (k == QStringLiteral("Terminal")) term = (v == QStringLiteral("true"));
+                else if (k == QStringLiteral("NoDisplay")) noDisplay = (v == QStringLiteral("true"));
+                else if (k == QStringLiteral("Hidden")) hidden = (v == QStringLiteral("true"));
+            }
+
+            if (noDisplay || hidden || name.isEmpty() || exec.isEmpty() || seenNames.contains(name)) continue;
+            seenNames.insert(name);
+            const QString cat = mapCategory(cats);
+            catSet.insert(cat);
+
+            QVariantMap m;
+            m[QStringLiteral("name")] = name;
+            m[QStringLiteral("generic")] = generic;
+            m[QStringLiteral("exec")] = exec;
+            m[QStringLiteral("icon")] = icon.isEmpty() ? QStringLiteral("application-x-executable") : icon;
+            m[QStringLiteral("category")] = cat;
+            m[QStringLiteral("terminal")] = term;
+            m[QStringLiteral("desktopId")] = file;
+            apps.append(m);
+        }
+    }
+
+    std::sort(apps.begin(), apps.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value(QStringLiteral("name")).toString().toLower() <
+               b.toMap().value(QStringLiteral("name")).toString().toLower();
+    });
+
+    m_allApps = apps;
+    m_categories = {QStringLiteral("Tümü")};
+    QStringList sortedCats = catSet.values();
+    sortedCats.sort();
+    m_categories.append(sortedCats);
+    emit appsChanged();
+}
+
+QVariantList SplashySystemControl::filterApps(const QString &query, const QString &category) const {
+    const QString q = query.trimmed().toLower();
+    const bool allCat = category.isEmpty() || category == QStringLiteral("Tümü");
+    QVariantList out;
+    for (const QVariant &v : m_allApps) {
+        const QVariantMap m = v.toMap();
+        if (!allCat && m.value(QStringLiteral("category")).toString() != category) continue;
+        if (!q.isEmpty()) {
+            const QString n = m.value(QStringLiteral("name")).toString().toLower();
+            const QString g = m.value(QStringLiteral("generic")).toString().toLower();
+            const QString e = m.value(QStringLiteral("exec")).toString().toLower();
+            if (!n.contains(q) && !g.contains(q) && !e.contains(q)) continue;
+        }
+        out.append(m);
+    }
+    return out;
+}

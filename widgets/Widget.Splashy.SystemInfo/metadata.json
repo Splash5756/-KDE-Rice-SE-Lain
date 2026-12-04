@@ -1,0 +1,20 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Splashy Suite"
+      }
+    ],
+    "Category": "System Information",
+    "Description": "High-performance C++20 system & network monitor with Text, Bar, Table, LineChart, and PieChart modes",
+    "Description[tr]": "Text, Bar, Tablo, ÇizgiGrafik ve PastaGrafiği modlu yüksek performanslı C++20 sistem ve ağ monitörü",
+    "Icon": "utilities-system-monitor",
+    "Id": "Widget.Splashy.SystemInfo",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy SystemInfo",
+    "Name[tr]": "Splashy Sistem Bilgisi",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

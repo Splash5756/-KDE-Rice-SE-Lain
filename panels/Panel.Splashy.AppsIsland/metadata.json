@@ -1,0 +1,16 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{ "Name": "Splashy Suite" }],
+    "Category": "Application Launchers",
+    "Description": "Splashy split panel island combining minimal Start Menu and Taskbar",
+    "Description[tr]": "Minimal Başlat Menüsü ve Görev Yöneticisini birleştiren Splashy parçalı panel adası",
+    "Icon": "start-here-kde",
+    "Id": "Panel.Splashy.AppsIsland",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy Apps Island (Start + Taskbar)",
+    "Name[tr]": "Splashy Uygulama Adası (Başlat + Görev Çubuğu)",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

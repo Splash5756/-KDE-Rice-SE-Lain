@@ -1,0 +1,16 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{ "Name": "Splashy Suite" }],
+    "Category": "System Information",
+    "Description": "Splashy split panel island for Volume, Brightness, Wi-Fi, Bluetooth, Battery, and Power Control Center",
+    "Description[tr]": "Ses, Parlaklık, Wi-Fi, Bluetooth, Pil ve Güç Kontrol Merkezi için Splashy parçalı panel adası",
+    "Icon": "preferences-system",
+    "Id": "Panel.Splashy.SystemIsland",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy System Island (Control Center)",
+    "Name[tr]": "Splashy Sistem Adası (Kontrol Merkezi)",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

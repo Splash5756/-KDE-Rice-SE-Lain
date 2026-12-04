@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<splashy-theme name="Wired Lain" id="wired-lain" version="1">
+  <palette>
+    <color key="background">#07060a</color>
+    <color key="surface">#372f44</color>
+    <color key="border">#685e77</color>
+    <color key="borderStrong">#a8a5ae</color>
+    <color key="text">#e8e0f5</color>
+    <color key="textSecondary">#bcb4c9</color>
+    <color key="muted">#857b96</color>
+    <color key="accent">#dad2e7</color>
+    <color key="barFill">#bcb4c9</color>
+    <color key="barTrack">#372f44</color>
+    <color key="chartLine">#dad2e7</color>
+    <color key="chartFill">#4c445b</color>
+    <color key="chartGrid">#372f44</color>
+    <color key="warning">#d4a5c2</color>
+    <color key="critical">#e07a9a</color>
+    <ramp>#372f44,#4c445b,#685e77,#857b96,#a197b0,#bcb4c9,#dad2e7</ramp>
+  </palette>
+
+  <typography>
+    <monoFont>DejaVu Sans Mono</monoFont>
+    <serifFont>Liberation Serif</serifFont>
+    <baseFontSize>10</baseFontSize>
+    <titleFontSize>10</titleFontSize>
+    <clockFontSize>56</clockFontSize>
+  </typography>
+
+  <frame style="box" borderWidth="1" cornerAccent="true" cornerThickness="2" cornerLength="14" overflowMode="expand" cornerRadius="0" padding="12" backgroundOpacity="0.0" showTitle="true" showFooter="true">
+    <titleTemplate><![CDATA[<span style="color:{{muted}};">{{title}}</span>]]></titleTemplate>
+    <footerTemplate><![CDATA[<span style="color:{{muted}};">{{footer}}</span>]]></footerTemplate>
+  </frame>
+
+  <charts barStyle="line" barHeight="5" barSegments="10" lineWidth="1.5" fillArea="true" pieInnerRatio="0.52" showGrid="true"/>
+
+  <panel background="#2a1f3d" backgroundBottom="#1c142b" backgroundOpacity="0.82" hoverColor="#3d2f57" activeColor="#574775" borderColor="#685e77" borderWidth="0" cornerRadius="14" glossOpacity="0.0" paddingX="12" paddingY="6" separatorColor="#4c445b"/>
+
+  <widgets>
+    <widget id="Widget.Splashy.SystemInfo" title="wired::sysinfo" footer="cpu / gpu / mem / net">
+      <template mode="Text"><![CDATA[<span style="color:{{muted}};">{{label}}</span> <span style="color:{{text}};">{{value}}</span>]]></template>
+    </widget>
+
+    <widget id="Widget.Splashy.ClockWeather" title="wired::clock" footer="" frameStyle="none">
+      <timeHtml><![CDATA[<span style="color:{{text}};">{{time}}</span>]]></timeHtml>
+      <dateHtml><![CDATA[<span style="color:{{textSecondary}};">{{date}}</span>]]></dateHtml>
+      <weatherHtml><![CDATA[<span style="color:{{muted}};">{{symbol}} {{temp}} · {{condition}} · {{wind}}</span>]]></weatherHtml>
+    </widget>
+
+    <widget id="Widget.Splashy.MediaPlayer" title="wired::media" footer="mpris2">
+      <trackHtml><![CDATA[<span style="color:{{text}}; font-weight:bold;">{{title}}</span><br/><span style="color:{{muted}};">{{artist}}</span>]]></trackHtml>
+    </widget>
+
+    <widget id="Widget.Splashy.SoundVisualizer" title="wired::audio" footer="fft" visualizerStyle="bars" barCount="32"/>
+
+    <widget id="Widget.Splashy.Notes" title="wired::notes" footer="todo">
+      <promptPrefix>lain@wired:~$</promptPrefix>
+    </widget>
+
+    <widget id="Widget.Splashy.QuickRun" title="wired::exec" footer="super+space">
+      <promptPrefix>lain@wired:~$</promptPrefix>
+    </widget>
+
+    <widget id="Widget.Splashy.Design" title="wired::design" footer="" frameStyle="none"/>
+  </widgets>
+</splashy-theme>

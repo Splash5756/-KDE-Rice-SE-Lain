@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<splashy-theme name="Pure Monochrome" id="monochrome" version="1">
+  <palette>
+    <color key="background">#050505</color>
+    <color key="surface">#262626</color>
+    <color key="border">#5c5c5c</color>
+    <color key="borderStrong">#a3a3a3</color>
+    <color key="text">#f2f2f2</color>
+    <color key="textSecondary">#c4c4c4</color>
+    <color key="muted">#7a7a7a</color>
+    <color key="accent">#ffffff</color>
+    <color key="barFill">#d4d4d4</color>
+    <color key="barTrack">#262626</color>
+    <color key="chartLine">#ffffff</color>
+    <color key="chartFill">#3a3a3a</color>
+    <color key="chartGrid">#262626</color>
+    <color key="warning">#b8b8b8</color>
+    <color key="critical">#e57373</color>
+    <ramp>#262626,#404040,#5c5c5c,#7a7a7a,#a3a3a3,#c4c4c4,#f2f2f2</ramp>
+  </palette>
+  <typography>
+    <monoFont>DejaVu Sans Mono</monoFont>
+    <serifFont>Liberation Serif</serifFont>
+    <baseFontSize>10</baseFontSize>
+    <titleFontSize>10</titleFontSize>
+    <clockFontSize>56</clockFontSize>
+  </typography>
+  <frame style="box" borderWidth="1" cornerRadius="0" padding="12" backgroundOpacity="0.0" showTitle="true" showFooter="true"/>
+  <charts barStyle="line" barHeight="5" barSegments="10" lineWidth="1.5" fillArea="true" pieInnerRatio="0.52" showGrid="true"/>
+</splashy-theme>

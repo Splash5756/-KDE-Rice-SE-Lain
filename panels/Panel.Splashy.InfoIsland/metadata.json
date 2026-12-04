@@ -1,0 +1,16 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{ "Name": "Splashy Suite" }],
+    "Category": "Date and Time",
+    "Description": "Splashy split panel island for Calendar, WeatherAPI.so, and Notifications",
+    "Description[tr]": "Takvim, Hava Durumu (WeatherAPI.so) ve Bildirimler için Splashy parçalı panel adası",
+    "Icon": "notifications",
+    "Id": "Panel.Splashy.InfoIsland",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy Info Island (Calendar + Weather + Notifications)",
+    "Name[tr]": "Splashy Bilgi Adası (Takvim + Hava Durumu + Bildirimler)",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

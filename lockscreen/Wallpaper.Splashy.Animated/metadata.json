@@ -1,0 +1,15 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Authors": [{ "Name": "Splashy Suite" }],
+    "Description": "Animated GIF/WebP wallpaper plugin for KDE Plasma 6 Lock Screen and Desktop",
+    "Description[tr]": "KDE Plasma 6 Kilit Ekranı ve Masaüstü için hareketli GIF/WebP duvar kağıdı eklentisi",
+    "Icon": "preferences-desktop-wallpaper",
+    "Id": "Wallpaper.Splashy.Animated",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy Animated Wallpaper (GIF)",
+    "Name[tr]": "Splashy Hareketli Duvar Kağıdı (GIF)",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

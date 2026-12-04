@@ -1,0 +1,20 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Splashy Suite"
+      }
+    ],
+    "Category": "Multimedia",
+    "Description": "Real-time C++20 FFTW3f PipeWire/PulseAudio sound visualizer with auto-sleep",
+    "Description[tr]": "Gerçek zamanlı C++20 FFTW3f PipeWire/PulseAudio ses görselleştirici (otomatik uyku destekli)",
+    "Icon": "audio-volume-high",
+    "Id": "Widget.Splashy.SoundVisualizer",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy SoundVisualizer",
+    "Name[tr]": "Splashy Ses Görselleştirici",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

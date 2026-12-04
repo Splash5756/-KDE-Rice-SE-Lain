@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="80" viewBox="0 0 180 80">
+  <!-- Unified translucent purple rounded popup/dialog background (NO double box!) -->
+  <g id="center"><rect x="16" y="16" width="48" height="48" fill="#211833" fill-opacity="0.76"/></g>
+  <g id="top"><rect x="16" y="2" width="48" height="14" fill="#211833" fill-opacity="0.76"/></g>
+  <g id="bottom"><rect x="16" y="64" width="48" height="14" fill="#211833" fill-opacity="0.76"/></g>
+  <g id="left"><rect x="2" y="16" width="14" height="48" fill="#211833" fill-opacity="0.76"/></g>
+  <g id="right"><rect x="64" y="16" width="14" height="48" fill="#211833" fill-opacity="0.76"/></g>
+  <g id="topleft"><path d="M16 2A14 14 0 0 0 2 16h14z" fill="#211833" fill-opacity="0.76"/></g>
+  <g id="topright"><path d="M64 2a14 14 0 0 1 14 14H64z" fill="#211833" fill-opacity="0.76"/></g>
+  <g id="bottomleft"><path d="M2 64a14 14 0 0 0 14 14V64z" fill="#211833" fill-opacity="0.76"/></g>
+  <g id="bottomright"><path d="M78 64a14 14 0 0 1-14 14V64z" fill="#211833" fill-opacity="0.76"/></g>
+
+  <!-- KWin Blur & Clipping Mask (exact 14px rounded corners!) -->
+  <g id="mask-center"><rect x="116" y="16" width="48" height="48" fill="#000000"/></g>
+  <g id="mask-top"><rect x="116" y="2" width="48" height="14" fill="#000000"/></g>
+  <g id="mask-bottom"><rect x="116" y="64" width="48" height="14" fill="#000000"/></g>
+  <g id="mask-left"><rect x="102" y="16" width="14" height="48" fill="#000000"/></g>
+  <g id="mask-right"><rect x="164" y="16" width="14" height="48" fill="#000000"/></g>
+  <g id="mask-topleft"><path d="M116 2A14 14 0 0 0 102 16h14z" fill="#000000"/></g>
+  <g id="mask-topright"><path d="M164 2a14 14 0 0 1 14 14h-14z" fill="#000000"/></g>
+  <g id="mask-bottomleft"><path d="M102 64a14 14 0 0 0 14 14V64z" fill="#000000"/></g>
+  <g id="mask-bottomright"><path d="M178 64a14 14 0 0 1-14 14V64z" fill="#000000"/></g>
+
+  <rect id="hint-top-margin" x="38" y="2" width="4" height="8" fill="#ff00ff" opacity="0"/>
+  <rect id="hint-bottom-margin" x="38" y="70" width="4" height="8" fill="#ff00ff" opacity="0"/>
+  <rect id="hint-left-margin" x="2" y="38" width="8" height="4" fill="#ff00ff" opacity="0"/>
+  <rect id="hint-right-margin" x="70" y="38" width="8" height="4" fill="#ff00ff" opacity="0"/>
+</svg>

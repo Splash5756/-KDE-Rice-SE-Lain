@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<splashy-theme name="Amber Terminal" id="amber" version="1">
+  <palette>
+    <color key="background">#0a0702</color>
+    <color key="surface">#2b1f0c</color>
+    <color key="border">#735320</color>
+    <color key="borderStrong">#ad7d32</color>
+    <color key="text">#ffe8bd</color>
+    <color key="textSecondary">#e6ba6e</color>
+    <color key="muted">#94733d</color>
+    <color key="accent">#ffbe4f</color>
+    <color key="barFill">#ffbe4f</color>
+    <color key="barTrack">#2b1f0c</color>
+    <color key="chartLine">#ffbe4f</color>
+    <color key="chartFill">#4a3514</color>
+    <color key="chartGrid">#2b1f0c</color>
+    <color key="warning">#ff9b42</color>
+    <color key="critical">#ff5c5c</color>
+    <ramp>#2b1f0c,#4a3514,#735320,#94733d,#ad7d32,#e6ba6e,#ffe8bd</ramp>
+  </palette>
+  <typography>
+    <monoFont>DejaVu Sans Mono</monoFont>
+    <serifFont>Liberation Serif</serifFont>
+    <baseFontSize>10</baseFontSize>
+    <titleFontSize>10</titleFontSize>
+    <clockFontSize>56</clockFontSize>
+  </typography>
+  <frame style="brackets" borderWidth="1" cornerRadius="0" padding="12" backgroundOpacity="0.12" showTitle="true" showFooter="true"/>
+  <charts barStyle="ascii" barHeight="5" barSegments="10" lineWidth="1.5" fillArea="true" pieInnerRatio="0.5" showGrid="true"/>
+</splashy-theme>

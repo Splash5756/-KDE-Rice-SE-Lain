@@ -1,0 +1,24 @@
+# Build staging & compiled outputs
+build/
+*.plasmoid
+*.o
+*.d
+*.so
+*.so.*
+
+# Subproject build caches
+core/obj/
+apps/App.Splashy.ThemeManager/obj/
+wallpapers/KDEAnimatedGifWP/plugin/build/
+wallpapers/KDEAnimatedGifWP/tests/build/
+wallpapers/KDEAnimatedGifWP/package/contents/ui/backend/
+wallpapers/KDEAnimatedGifWP/Wallpaper/
+
+# Personal / Editor / OS files
+.DS_Store
+*~
+*.swp
+.vscode/
+.idea/
+__pycache__/
+*.pyc
