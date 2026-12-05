@@ -16,6 +16,8 @@ Kirigami.FormLayout {
     id: root
     twinFormLayouts: parentLayout
 
+    readonly property bool isTr: Qt.locale().name.startsWith("tr")
+
     property string cfg_GifPath
     property alias cfg_FillMode: fillModeCombo.currentIndex
     property alias cfg_SmoothScaling: smoothScalingCheck.checked
@@ -43,7 +45,7 @@ Kirigami.FormLayout {
 
     // Live Preview + Real-Time Resource Telemetry
     Item {
-        Kirigami.FormData.label: "Önizleme:"
+        Kirigami.FormData.label: root.isTr ? "Önizleme:" : "Preview:"
         Layout.fillWidth: true
         implicitWidth: Kirigami.Units.gridUnit * 18
         implicitHeight: Kirigami.Units.gridUnit * 11
@@ -73,7 +75,7 @@ Kirigami.FormLayout {
             QQC2.Label {
                 anchors.centerIn: parent
                 visible: cfg_GifPath.length === 0
-                text: "Henüz bir GIF seçilmedi"
+                text: root.isTr ? "Henüz bir GIF seçilmedi" : "No GIF selected yet"
                 opacity: 0.7
             }
 
@@ -103,32 +105,32 @@ Kirigami.FormLayout {
                     text: previewItem.gifWidth + "×" + previewItem.gifHeight
                         + "  |  RAM: " + root.formatBytes(previewItem.estimatedRamBytes)
                         + "  |  VRAM: " + root.formatBytes(previewItem.estimatedVramBytes)
-                        + (previewItem.isStatic ? "  |  Statik" : "")
+                        + (previewItem.isStatic ? (root.isTr ? "  |  Statik" : "  |  Static") : "")
                 }
             }
         }
     }
 
     RowLayout {
-        Kirigami.FormData.label: "GIF Dosyası:"
+        Kirigami.FormData.label: root.isTr ? "GIF Dosyası:" : "GIF File:"
         Layout.fillWidth: true
 
         QQC2.TextField {
             Layout.fillWidth: true
             text: cfg_GifPath
-            placeholderText: "/yol/animasyon.gif"
+            placeholderText: root.isTr ? "/yol/animasyon.gif" : "/path/to/animation.gif"
             onTextEdited: cfg_GifPath = text
         }
 
         QQC2.Button {
-            text: "Gözat…"
+            text: root.isTr ? "Gözat…" : "Browse…"
             icon.name: "document-open"
             onClicked: gifFileDialog.open()
         }
 
         QQC2.Button {
             icon.name: "edit-clear"
-            QQC2.ToolTip.text: "Temizle"
+            QQC2.ToolTip.text: root.isTr ? "Temizle" : "Clear"
             QQC2.ToolTip.visible: hovered
             enabled: cfg_GifPath.length > 0
             onClicked: cfg_GifPath = ""
@@ -137,35 +139,43 @@ Kirigami.FormLayout {
 
     Kirigami.Separator {
         Kirigami.FormData.isSection: true
-        Kirigami.FormData.label: "Görünüm ve Oynatma"
+        Kirigami.FormData.label: root.isTr ? "Görünüm ve Oynatma" : "Display & Playback"
     }
 
     QQC2.ComboBox {
         id: fillModeCombo
-        Kirigami.FormData.label: "Ölçekleme:"
-        model: [
-            "Ölçekle ve Kırp (Tam Doldur)",
-            "Oranı Koru (Sığdır)",
-            "Esnet (Ekrana Uzat)",
-            "Ortala (Orijinal Boyut)",
-            "Döşe (Tile)"
-        ]
+        Kirigami.FormData.label: root.isTr ? "Ölçekleme:" : "Scaling:"
+        model: root.isTr
+            ? [
+                "Ölçekle ve Kırp (Tam Doldur)",
+                "Oranı Koru (Sığdır)",
+                "Esnet (Ekrana Uzat)",
+                "Ortala (Orijinal Boyut)",
+                "Döşe (Tile)"
+            ]
+            : [
+                "Scale & Crop (Fill)",
+                "Keep Aspect (Fit)",
+                "Stretch",
+                "Center (Original Size)",
+                "Tile"
+            ]
     }
 
     QQC2.CheckBox {
         id: smoothScalingCheck
-        Kirigami.FormData.label: "Filtreleme:"
-        text: "Yumuşak ölçekleme (Pixel-Art GIF'ler için kapatın)"
+        Kirigami.FormData.label: root.isTr ? "Filtreleme:" : "Filtering:"
+        text: root.isTr ? "Yumuşak ölçekleme (Pixel-Art GIF'ler için kapatın)" : "Smooth scaling (disable for crisp Pixel-Art GIFs)"
     }
 
     KQuickControls.ColorButton {
         id: bgColorButton
-        Kirigami.FormData.label: "Arka Plan Rengi:"
-        dialogTitle: "Arka Plan Rengini Seç"
+        Kirigami.FormData.label: root.isTr ? "Arka Plan Rengi:" : "Background Color:"
+        dialogTitle: root.isTr ? "Arka Plan Rengini Seç" : "Select Background Color"
     }
 
     RowLayout {
-        Kirigami.FormData.label: "Oynatma Hızı:"
+        Kirigami.FormData.label: root.isTr ? "Oynatma Hızı:" : "Playback Speed:"
         Layout.fillWidth: true
 
         QQC2.Slider {
@@ -184,7 +194,7 @@ Kirigami.FormLayout {
     }
 
     RowLayout {
-        Kirigami.FormData.label: "Maksimum FPS:"
+        Kirigami.FormData.label: root.isTr ? "Maksimum FPS:" : "Maximum FPS:"
 
         QQC2.SpinBox {
             id: maxFpsSpin
@@ -192,10 +202,11 @@ Kirigami.FormLayout {
             to: 60
             value: 30
             textFromValue: function(value) {
-                return value === 0 ? "Orijinal" : value + " FPS";
+                return value === 0 ? (root.isTr ? "Orijinal" : "Original") : value + " FPS";
             }
             valueFromText: function(text) {
-                if (text.toLowerCase().indexOf("orijinal") !== -1) {
+                const low = text.toLowerCase();
+                if (low.indexOf("orijinal") !== -1 || low.indexOf("original") !== -1) {
                     return 0;
                 }
                 return parseInt(text) || 0;
@@ -203,50 +214,50 @@ Kirigami.FormLayout {
         }
 
         QQC2.Label {
-            text: "(0 = GIF hızı)"
+            text: root.isTr ? "(0 = GIF hızı)" : "(0 = native GIF timing)"
             opacity: 0.7
         }
     }
 
     Kirigami.Separator {
         Kirigami.FormData.isSection: true
-        Kirigami.FormData.label: "Performans, VRAM ve Güç Yönetimi"
+        Kirigami.FormData.label: root.isTr ? "Performans, VRAM ve Güç Yönetimi" : "Performance, VRAM & Power Management"
     }
 
     QQC2.CheckBox {
         id: pauseFullscreenCheck
-        Kirigami.FormData.label: "Durdurma:"
-        text: "Tam ekran pencere varken durdur"
+        Kirigami.FormData.label: root.isTr ? "Durdurma:" : "Pause:"
+        text: root.isTr ? "Tam ekran pencere varken durdur" : "Pause when a fullscreen window is active"
     }
 
     QQC2.CheckBox {
         id: pauseMaximizedCheck
-        text: "Ekranı kaplayan (maximized) pencere varken durdur"
+        text: root.isTr ? "Ekranı kaplayan (maximized) pencere varken durdur" : "Pause when a maximized window is active"
     }
 
     QQC2.CheckBox {
         id: pauseAnyWindowCheck
-        text: "Herhangi bir pencere açıkken durdur"
+        text: root.isTr ? "Herhangi bir pencere açıkken durdur" : "Pause whenever any window is open"
     }
 
     QQC2.CheckBox {
         id: pauseBatteryCheck
-        text: "Pil modundayken (UPower) durdur"
+        text: root.isTr ? "Pil modundayken (UPower) durdur" : "Pause on battery power (UPower)"
     }
 
     QQC2.CheckBox {
         id: releaseOnLockCheck
         Kirigami.FormData.label: "RAM / VRAM:"
-        text: "Kilit ekranında ve uykuda RAM/VRAM'i tamamen boşalt"
+        text: root.isTr ? "Kilit ekranında ve uykuda RAM/VRAM'i tamamen boşalt" : "Purge RAM/VRAM completely on lock screen and sleep"
     }
 
     QQC2.CheckBox {
         id: releaseOnFullscreenCheck
-        text: "Tam ekranda (Oyun Modu) VRAM ve RAM'i de boşalt"
+        text: root.isTr ? "Tam ekranda (Oyun Modu) VRAM ve RAM'i de boşalt" : "Also purge VRAM/RAM in fullscreen (Game Mode)"
     }
 
     RowLayout {
-        Kirigami.FormData.label: "Oyun Modu Gecikmesi:"
+        Kirigami.FormData.label: root.isTr ? "Oyun Modu Gecikmesi:" : "Game Mode Delay:"
         enabled: releaseOnFullscreenCheck.checked
 
         QQC2.SpinBox {
@@ -254,22 +265,22 @@ Kirigami.FormLayout {
             from: 0
             to: 60
             value: 5
-            textFromValue: function(value) { return value + " sn"; }
+            textFromValue: function(value) { return value + (root.isTr ? " sn" : " s"); }
             valueFromText: function(text) { return parseInt(text) || 0; }
         }
     }
 
     QQC2.Label {
-        Kirigami.FormData.label: "Render Motoru:"
+        Kirigami.FormData.label: root.isTr ? "Render Motoru:" : "Render Engine:"
         text: previewItem.rendererBackend
         opacity: 0.75
     }
 
     FileDialog {
         id: gifFileDialog
-        title: "Hareketli GIF Seç"
+        title: root.isTr ? "Hareketli GIF Seç" : "Select Animated GIF"
         fileMode: FileDialog.OpenFile
-        nameFilters: ["Animated GIF (*.gif *.GIF)", "Tüm Dosyalar (*)"]
+        nameFilters: ["Animated GIF (*.gif *.GIF)", root.isTr ? "Tüm Dosyalar (*)" : "All Files (*)"]
         currentFolder: {
             let paths = StandardPaths.standardLocations(StandardPaths.PicturesLocation);
             if (!paths.length) {

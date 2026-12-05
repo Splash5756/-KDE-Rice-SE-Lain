@@ -13,6 +13,59 @@ PlasmoidItem {
     readonly property var cfg: plasmoid.configuration
     readonly property string widgetId: "Widget.Splashy.Design"
     readonly property string mode: cfg.designMode || "html"
+    readonly property string animType: cfg.animationType || "none"
+    readonly property real animSpeed: Math.max(0.2, cfg.animationSpeed || 1.0)
+    property bool cursorVisible: true
+    property real animOpacityMul: 1.0
+    property real animShiftX: 0.0
+    property real animShiftY: 0.0
+    property real scanPos: 0.0
+
+    Timer {
+        id: cursorTimer
+        interval: Math.max(120, Math.round(520 / root.animSpeed))
+        running: lifecycle.active && root.animType === "cursor_blink"
+        repeat: true
+        onTriggered: root.cursorVisible = !root.cursorVisible
+    }
+
+    Timer {
+        id: fxTimer
+        interval: root.animType === "glitch" ? Math.max(60, Math.round(110 / root.animSpeed))
+                : Math.max(30, Math.round(40 / root.animSpeed))
+        running: lifecycle.active && (root.animType === "pulse" || root.animType === "flicker" || root.animType === "glitch" || root.animType === "scanline" || root.animType === "float")
+        repeat: true
+        property real phase: 0
+        onTriggered: {
+            phase += 0.08 * root.animSpeed
+            if (root.animType === "pulse") {
+                root.animOpacityMul = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(phase * 1.4))
+                root.animShiftX = 0; root.animShiftY = 0
+            } else if (root.animType === "flicker") {
+                const r = Math.random()
+                root.animOpacityMul = r < 0.08 ? 0.58 : (r < 0.22 ? 0.86 : 1.0)
+                root.animShiftX = 0; root.animShiftY = 0
+            } else if (root.animType === "glitch") {
+                const hit = Math.random() < 0.14
+                root.animShiftX = hit ? ((Math.random() - 0.5) * 8) : 0
+                root.animShiftY = hit ? ((Math.random() - 0.5) * 2) : 0
+                root.animOpacityMul = hit ? (0.72 + Math.random() * 0.25) : 1.0
+            } else if (root.animType === "scanline") {
+                root.scanPos = (root.scanPos + 0.025 * root.animSpeed) % 1.0
+                root.animOpacityMul = 1.0; root.animShiftX = 0; root.animShiftY = 0
+            } else if (root.animType === "float") {
+                root.animShiftY = Math.sin(phase) * 3.5
+                root.animShiftX = 0; root.animOpacityMul = 1.0
+            }
+        }
+        onRunningChanged: {
+            if (!running) {
+                root.animOpacityMul = 1.0
+                root.animShiftX = 0.0
+                root.animShiftY = 0.0
+            }
+        }
+    }
 
     SplashyLifecycle {
         id: lifecycle
@@ -42,9 +95,16 @@ PlasmoidItem {
         return map[t] !== undefined ? map[t] : lifecycle.theme.borderStrong
     }
 
-    // Expands quick color tags like [accent]hello[/] or [#ff88aa]pink[/] AND Splashy {{token}} placeholders
-    function renderRich(raw) {
+    // Expands quick color tags like [accent]hello[/] or [#ff88aa]pink[/], {{cursor}}, AND Splashy {{token}} placeholders
+    function renderRich(raw, blinkOn) {
         let s = String(raw || "")
+        const ch = (cfg.cursorChar && cfg.cursorChar.length > 0) ? cfg.cursorChar : "_"
+        const cursorSpan = "<span style='color:" + (blinkOn ? "{{accent}}" : "transparent") + ";'>" + ch + "</span>"
+        if (s.indexOf("{{cursor}}") >= 0) {
+            s = s.replace(/\{\{cursor\}\}/g, cursorSpan)
+        } else if (root.animType === "cursor_blink") {
+            s = s + " " + cursorSpan
+        }
         s = s.replace(/\[(#?[a-zA-Z0-9]+)\]([\s\S]*?)\[\/\]/g, function(_, tok, inner) {
             const col = tok.startsWith("#") ? tok : ("{{" + tok + "}}")
             return "<span style='color:" + col + ";'>" + inner + "</span>"
@@ -60,7 +120,7 @@ PlasmoidItem {
         return cfg.contentText || ""
     }
 
-    readonly property string renderedHtml: renderRich(rawSource)
+    readonly property string renderedHtml: renderRich(rawSource, root.animType !== "cursor_blink" || root.cursorVisible)
 
     readonly property string renderedSvgDataUrl: {
         if (mode !== "svg") return ""
@@ -75,12 +135,13 @@ PlasmoidItem {
     fullRepresentation: Item {
         implicitWidth: 280
         implicitHeight: 96
-        opacity: cfg.widgetOpacity
+        opacity: cfg.widgetOpacity * root.animOpacityMul
         rotation: cfg.rotationAngle
 
         SplashyFrame {
             id: frame
             anchors.fill: parent
+            transform: Translate { x: root.animShiftX; y: root.animShiftY }
             theme: lifecycle.theme
             widgetId: root.widgetId
             defaultTitle: "wired::design"
@@ -90,6 +151,14 @@ PlasmoidItem {
             frameStyleOverride: cfg.frameStyleOverride
             overflowModeOverride: cfg.overflowModeOverride
             cornerRadiusOverride: cfg.cornerRadiusOverride
+            borderWidthOverride: cfg.borderWidthOverride
+            paddingOverride: cfg.paddingOverride
+            cornerLengthOverride: cfg.cornerLengthOverride
+            cornerThicknessOverride: cfg.cornerThicknessOverride
+            insetXOverride: cfg.insetXOverride
+            insetYOverride: cfg.insetYOverride
+            offsetXOverride: cfg.offsetXOverride
+            offsetYOverride: cfg.offsetYOverride
 
             // MODE 1: Multi-color HTML / RichText label
             Text {
@@ -201,7 +270,7 @@ PlasmoidItem {
                     color: lifecycle.theme.textSecondary
                     font.family: cfg.useSerifFont ? lifecycle.theme.serifFont : lifecycle.theme.monoFont
                     font.pixelSize: Math.max(8, cfg.fontSizeOverride)
-                    text: root.renderRich(cfg.lineLabel)
+                    text: root.renderRich(cfg.lineLabel, true)
                 }
             }
 
@@ -209,16 +278,27 @@ PlasmoidItem {
             Row {
                 visible: root.mode === "swatch"
                 spacing: cfg.swatchSpacing
-                Repeater {
-                    model: lifecycle.theme.paletteRamp
-                    Rectangle {
-                        required property string modelData
-                        width: cfg.swatchWidth
-                        height: cfg.swatchHeight
-                        color: modelData
+                    Repeater {
+                        model: lifecycle.theme.paletteRamp
+                        Rectangle {
+                            required property string modelData
+                            width: cfg.swatchWidth
+                            height: cfg.swatchHeight
+                            color: modelData
+                        }
                     }
                 }
-            }
+
+                // Optional CRT scanline sweep overlay
+                Rectangle {
+                    visible: root.animType === "scanline" && lifecycle.active
+                    x: 0
+                    y: root.scanPos * parent.height
+                    width: parent.width
+                    height: 3
+                    z: 20
+                    color: lifecycle.theme.withAlpha(lifecycle.theme.accent, 0.35)
+                }
         }
     }
 }

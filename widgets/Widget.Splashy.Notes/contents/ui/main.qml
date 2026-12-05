@@ -54,6 +54,14 @@ PlasmoidItem {
             frameStyleOverride: cfg.frameStyleOverride
             overflowModeOverride: cfg.overflowModeOverride
             cornerRadiusOverride: cfg.cornerRadiusOverride
+            borderWidthOverride: cfg.borderWidthOverride
+            paddingOverride: cfg.paddingOverride
+            cornerLengthOverride: cfg.cornerLengthOverride
+            cornerThicknessOverride: cfg.cornerThicknessOverride
+            insetXOverride: cfg.insetXOverride
+            insetYOverride: cfg.insetYOverride
+            offsetXOverride: cfg.offsetXOverride
+            offsetYOverride: cfg.offsetYOverride
             focusedHighlight: root.inputFocused
 
             ColumnLayout {
@@ -112,7 +120,7 @@ PlasmoidItem {
 
                 Text {
                     visible: store.notes.length === 0
-                    text: "henüz not yok — aşağıya tıklayıp yaz, Enter ile ekle"
+                    text: lifecycle.theme.tr.notes_empty_hint || "no notes yet — click below to type, press Enter to add"
                     color: lifecycle.theme.muted
                     font.family: lifecycle.theme.monoFont
                     font.pixelSize: Math.max(9, lifecycle.theme.baseFontSize - 1)
@@ -164,7 +172,7 @@ PlasmoidItem {
                         Text {
                             anchors.fill: parent
                             visible: noteInput.text.length === 0 && !noteInput.activeFocus
-                            text: "yeni görev..."
+                            text: lifecycle.theme.tr.notes_placeholder || "new task..."
                             color: lifecycle.theme.withAlpha(lifecycle.theme.muted, 0.55)
                             font: noteInput.font
                         }
@@ -172,7 +180,7 @@ PlasmoidItem {
 
                     Text {
                         visible: store.notes.some(n => n.done)
-                        text: "[temizle]"
+                        text: lifecycle.theme.tr.notes_clear_done || "[clear]"
                         color: lifecycle.theme.muted
                         font.family: lifecycle.theme.monoFont
                         font.pixelSize: Math.max(9, lifecycle.theme.baseFontSize - 1)

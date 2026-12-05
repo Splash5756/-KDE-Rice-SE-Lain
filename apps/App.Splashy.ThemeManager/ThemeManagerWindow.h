@@ -7,6 +7,7 @@
 #include <QFrame>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMainWindow>
 #include <QMap>
 #include <QPlainTextEdit>
@@ -29,19 +30,38 @@ private slots:
     void onPresetChanged(int idx);
     void onVisualChanged();
     void onXmlTextApply();
+    void onCommandSelected(int row);
+    void onAddCommand();
+    void onDeleteCommand();
+    void onResetWiredPreset();
+    void onTestCommand();
+    void onSaveCommands();
 
 private:
+    struct TerminalCommandDef {
+        QString name;
+        QString description;
+        QString script;
+    };
+
     void buildUi();
+    void loadCommands();
+    void saveCommandsToDisk();
+    void syncCommandEditorFromRow(int row);
+    static QString defaultWiredScript();
     void syncUiFromEngine();
     QString generateXmlFromVisuals() const;
     void updatePreview();
     void setColorButton(QPushButton *btn, const QString &hex);
+    QString trKey(const QString &key, const QString &fallback = QString()) const;
+    void rebuildLocalizedUi();
 
     SplashyThemeEngine m_engine;
     bool m_updatingUi = false;
 
     QTabWidget *m_tabs = nullptr;
     QComboBox *m_presetCombo = nullptr;
+    QComboBox *m_langCombo = nullptr;
     QLineEdit *m_themeNameEdit = nullptr;
 
     // Color buttons keyed by palette key
@@ -89,8 +109,26 @@ private:
     QSpinBox *m_panelPadXSpin = nullptr;
     QSpinBox *m_panelPadYSpin = nullptr;
 
+    // Apps & Extras styling (Runner, Workspaces, 'wired' CLI)
+    QMap<QString, QPushButton *> m_extraColorButtons;
+    QMap<QString, QString> m_extraColorValues;
+    QDoubleSpinBox *m_runnerOpacitySpin = nullptr;
+    QSpinBox *m_runnerRadiusSpin = nullptr;
+    QSpinBox *m_runnerBorderWSpin = nullptr;
+    QLineEdit *m_runnerPromptEdit = nullptr;
+    QCheckBox *m_wsShowBoxCheck = nullptr;
+    QSpinBox *m_wsUnderlineWSpin = nullptr;
+
     // Raw XML/HTML editor
     QPlainTextEdit *m_xmlEditor = nullptr;
+
+    // Terminal Commands tab (e.g. "wired")
+    QList<TerminalCommandDef> m_commands;
+    int m_currentCmdRow = -1;
+    QListWidget *m_cmdList = nullptr;
+    QLineEdit *m_cmdNameEdit = nullptr;
+    QLineEdit *m_cmdDescEdit = nullptr;
+    QPlainTextEdit *m_cmdScriptEdit = nullptr;
 
     // Preview widget
     QFrame *m_previewBox = nullptr;

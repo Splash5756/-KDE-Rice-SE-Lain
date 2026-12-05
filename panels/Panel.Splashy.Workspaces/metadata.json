@@ -1,0 +1,16 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{ "Name": "Splashy Suite" }],
+    "Category": "Windows and Tasks",
+    "Description": "Removable Splashy panel applet for switching and managing KDE Virtual Desktops",
+    "Description[tr]": "KDE Sanal Masaüstlerini değiştirmek ve yönetmek için çıkarılabilir Splashy panel eklentisi",
+    "Icon": "virtual-desktops",
+    "Id": "Panel.Splashy.Workspaces",
+    "License": "GPL-3.0-or-later",
+    "Name": "Splashy Workspaces (Virtual Desktops)",
+    "Name[tr]": "Splashy Sanal Masaüstleri",
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

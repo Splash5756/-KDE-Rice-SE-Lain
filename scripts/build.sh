@@ -6,7 +6,7 @@ BUILD_DIR="$ROOT_DIR/build"
 PKG_DIR="$BUILD_DIR/packages"
 SHARED_QML="$ROOT_DIR/shared/qml"
 
-echo "[build] C++20 bileşenleri derleniyor..."
+echo "[build] Building C++20 components..."
 make -C "$ROOT_DIR" -j"$(nproc)"
 
 discover_packages() {
@@ -36,7 +36,7 @@ stage_one() {
         cp -f "$BUILD_DIR/lib/libsplashycore.so" "$dst/contents/ui/splashy/libsplashycore.so"
     fi
 
-    echo "[build] Paketlendi: $name"
+    echo "[build] Packaged: $name"
 }
 
 target="${1:-all}"
@@ -52,7 +52,7 @@ else
     elif [[ -f "$ROOT_DIR/panels/$target/metadata.json" ]]; then
         stage_one "$ROOT_DIR/panels/$target"
     else
-        echo "[build] Hata: '$target' widgets/ veya panels/ içinde bulunamadı." >&2
+        echo "[build] Error: '$target' not found in widgets/ or panels/." >&2
         exit 1
     fi
 fi

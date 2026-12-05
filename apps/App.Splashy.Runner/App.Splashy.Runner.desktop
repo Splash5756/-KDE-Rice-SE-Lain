@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Splashy Runner
+Name[tr]=Splashy Çalıştırıcı
+Comment=Fast translucent Wired-themed Ulauncher/Spotlight launcher (KRunner replacement)
+Comment[tr]=Hızlı, yarı saydam Wired temalı Ulauncher/Spotlight başlatıcı (KÇalıştır alternatifi)
+Exec=splashy-runner --smart
+Icon=system-run
+Terminal=false
+Categories=Utility;System;Qt;KDE;
+StartupWMClass=App.Splashy.Runner
+X-KDE-Shortcuts=Meta+Space
+NoDisplay=false

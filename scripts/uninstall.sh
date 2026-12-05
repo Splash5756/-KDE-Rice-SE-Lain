@@ -27,9 +27,9 @@ remove_applet() {
     plugin_id="$(get_plugin_id "$src")"
     if kpackagetool6 --type Plasma/Applet --show "$plugin_id" >/dev/null 2>&1; then
         kpackagetool6 --type Plasma/Applet --remove "$plugin_id"
-        echo "[uninstall] Applet kaldırıldı: $plugin_id"
+        echo "[uninstall] Removed applet: $plugin_id"
     else
-        echo "[uninstall] Zaten kurulu değil: $plugin_id"
+        echo "[uninstall] Not installed: $plugin_id"
     fi
 }
 
@@ -37,7 +37,7 @@ remove_wallpaper() {
     local wp_id="$1"
     if kpackagetool6 --type Plasma/Wallpaper --show "$wp_id" >/dev/null 2>&1; then
         kpackagetool6 --type Plasma/Wallpaper --remove "$wp_id"
-        echo "[uninstall] Wallpaper kaldırıldı: $wp_id"
+        echo "[uninstall] Removed wallpaper: $wp_id"
     fi
 }
 
@@ -47,7 +47,7 @@ if [[ "$TARGET" != "all" ]]; then
     elif [[ -f "$ROOT_DIR/panels/$TARGET/metadata.json" ]]; then
         remove_applet "$ROOT_DIR/panels/$TARGET"
     else
-        echo "[uninstall] Hata: '$TARGET' bulunamadı." >&2
+        echo "[uninstall] Error: '$TARGET' not found." >&2
         exit 1
     fi
     exit 0
@@ -72,16 +72,22 @@ rm -rf "$HOME/.local/share/icons/Splashy-Icons"
 rm -rf "$HOME/.local/share/splashy"
 rm -rf "$HOME/.local/lib/splashy"
 rm -f  "$HOME/.local/bin/splashy-theme-manager"
+rm -f  "$HOME/.local/bin/splashy-runner"
+rm -f  "$HOME/.local/bin/splashy-edit-mode"
+if [[ -f "$HOME/.local/bin/wired" ]] && grep -q "splashy-managed-cmd" "$HOME/.local/bin/wired" 2>/dev/null; then
+    rm -f "$HOME/.local/bin/wired"
+fi
 rm -f  "$HOME/.local/share/applications/App.Splashy.ThemeManager.desktop"
+rm -f  "$HOME/.local/share/applications/App.Splashy.Runner.desktop"
 
 if [[ "$PURGE_CFG" -eq 1 ]]; then
     rm -rf "$HOME/.config/splashy"
-    echo "[uninstall] Kullanıcı ayarları temizlendi: ~/.config/splashy"
+    echo "[uninstall] Removed user config: ~/.config/splashy"
 else
-    echo "[uninstall] Kullanıcı ayarları korundu (~/.config/splashy). Silmek için --purge-config ekle."
+    echo "[uninstall] Preserved user config (~/.config/splashy). Pass --purge-config to remove it."
 fi
 
 echo ""
-echo "[uninstall] Splashy Suite tamamen kaldırıldı."
-echo "İpucu: Orijinal KDE paneline dönmek için './scripts/restore-default-panel.sh' ve ardından"
-echo "'systemctl --user restart plasma-plasmashell' çalıştırabilirsin."
+echo "[uninstall] Splashy Suite has been uninstalled."
+echo "Tip: Run './scripts/restore-default-panel.sh' and 'systemctl --user restart plasma-plasmashell'"
+echo "to restore the standard KDE Plasma 6 bottom panel."

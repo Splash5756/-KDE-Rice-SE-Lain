@@ -96,7 +96,7 @@ private:
     double m_longitude = 28.9784;
     bool m_useCoordinates = false;
     bool m_useFahrenheit = false;
-    QString m_language = QStringLiteral("tr");
+    QString m_language = QStringLiteral("auto");
     QString m_extraArg;
 
     bool m_ok = false;

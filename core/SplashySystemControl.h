@@ -15,20 +15,27 @@ class SplashySystemControl : public QObject {
     // Audio
     Q_PROPERTY(int volume READ volume NOTIFY updated)
     Q_PROPERTY(bool muted READ muted NOTIFY updated)
+    Q_PROPERTY(int micVolume READ micVolume NOTIFY updated)
+    Q_PROPERTY(bool micMuted READ micMuted NOTIFY updated)
 
     // Brightness
     Q_PROPERTY(bool brightnessAvailable READ brightnessAvailable NOTIFY updated)
     Q_PROPERTY(int brightness READ brightness NOTIFY updated)
 
-    // Connectivity
+    // Connectivity & Quick Toggles
     Q_PROPERTY(bool wifiEnabled READ wifiEnabled NOTIFY updated)
     Q_PROPERTY(QString wifiName READ wifiName NOTIFY updated)
+    Q_PROPERTY(QString wifiIp READ wifiIp NOTIFY updated)
     Q_PROPERTY(bool bluetoothEnabled READ bluetoothEnabled NOTIFY updated)
+    Q_PROPERTY(bool nightLightEnabled READ nightLightEnabled NOTIFY updated)
+    Q_PROPERTY(bool dndEnabled READ dndEnabled NOTIFY updated)
 
     // Lists for expandable Control Center sub-pages
     Q_PROPERTY(QVariantList wifiNetworks READ wifiNetworks NOTIFY listsUpdated)
     Q_PROPERTY(QVariantList bluetoothDevices READ bluetoothDevices NOTIFY listsUpdated)
     Q_PROPERTY(QVariantList audioSinks READ audioSinks NOTIFY listsUpdated)
+    Q_PROPERTY(QVariantList audioSources READ audioSources NOTIFY listsUpdated)
+    Q_PROPERTY(QVariantList appStreams READ appStreams NOTIFY listsUpdated)
     Q_PROPERTY(QString actionStatus READ actionStatus NOTIFY listsUpdated)
 
     // Battery & Power Profile
@@ -54,11 +61,16 @@ public:
     int pollRateMs() const { return m_pollRateMs; }
     int volume() const { return m_volume; }
     bool muted() const { return m_muted; }
+    int micVolume() const { return m_micVolume; }
+    bool micMuted() const { return m_micMuted; }
     bool brightnessAvailable() const { return m_brightnessAvailable; }
     int brightness() const { return m_brightness; }
     bool wifiEnabled() const { return m_wifiEnabled; }
     QString wifiName() const { return m_wifiName; }
+    QString wifiIp() const { return m_wifiIp; }
     bool bluetoothEnabled() const { return m_bluetoothEnabled; }
+    bool nightLightEnabled() const { return m_nightLightEnabled; }
+    bool dndEnabled() const { return m_dndEnabled; }
     bool batteryPresent() const { return m_batteryPresent; }
     int batteryPercent() const { return m_batteryPercent; }
     QString batteryStatus() const { return m_batteryStatus; }
@@ -68,6 +80,8 @@ public:
     QVariantList wifiNetworks() const { return m_wifiNetworks; }
     QVariantList bluetoothDevices() const { return m_bluetoothDevices; }
     QVariantList audioSinks() const { return m_audioSinks; }
+    QVariantList audioSources() const { return m_audioSources; }
+    QVariantList appStreams() const { return m_appStreams; }
     QString actionStatus() const { return m_actionStatus; }
     QString userName() const { return m_userName; }
     QString userFullName() const { return m_userFullName; }
@@ -80,16 +94,30 @@ public:
     Q_INVOKABLE void refreshNow();
     Q_INVOKABLE void setVolume(int percent);
     Q_INVOKABLE void toggleMute();
+    Q_INVOKABLE void setMicVolume(int percent);
+    Q_INVOKABLE void toggleMicMute();
     Q_INVOKABLE void setBrightness(int percent);
     Q_INVOKABLE void toggleWifi();
     Q_INVOKABLE void toggleBluetooth();
+    Q_INVOKABLE void toggleNightLight();
+    Q_INVOKABLE void toggleDnd();
     Q_INVOKABLE void scanWifi();
     Q_INVOKABLE void connectWifi(const QString &ssid, const QString &password = QString());
     Q_INVOKABLE void disconnectWifi();
+    Q_INVOKABLE void forgetWifi(const QString &ssid);
     Q_INVOKABLE void refreshBluetoothDevices();
+    Q_INVOKABLE void scanBluetooth();
     Q_INVOKABLE void toggleBluetoothDevice(const QString &mac, bool connected);
     Q_INVOKABLE void refreshAudioSinks();
     Q_INVOKABLE void setDefaultSink(const QString &sinkName);
+    Q_INVOKABLE void setDefaultSource(const QString &sourceName);
+    Q_INVOKABLE void setAppStreamVolume(int streamId, int percent);
+    Q_INVOKABLE void toggleAppStreamMute(int streamId);
+    Q_INVOKABLE void openKcm(const QString &kcmModule);
+    Q_INVOKABLE void toggleSafeEditMode();
+    Q_INVOKABLE void switchVirtualDesktop(int desktopNumber, const QString &desktopId = QString());
+    Q_INVOKABLE void createVirtualDesktop(int position = -1, const QString &name = QString());
+    Q_INVOKABLE void removeVirtualDesktop(const QString &desktopId);
     Q_INVOKABLE void cyclePowerProfile();
     Q_INVOKABLE void powerAction(const QString &action); // lock | suspend | reboot | poweroff | logout
     Q_INVOKABLE void launchThemeManager();
@@ -121,6 +149,8 @@ private:
 
     int m_volume = 50;
     bool m_muted = false;
+    int m_micVolume = 100;
+    bool m_micMuted = false;
     bool m_brightnessAvailable = false;
     int m_brightness = 100;
     QString m_backlightDir;
@@ -128,7 +158,11 @@ private:
 
     bool m_wifiEnabled = true;
     QString m_wifiName;
+    QString m_wifiIp;
     bool m_bluetoothEnabled = false;
+    bool m_nightLightEnabled = false;
+    bool m_dndEnabled = false;
+    uint m_dndCookie = 0;
 
     bool m_batteryPresent = false;
     QString m_batteryDir;
@@ -141,6 +175,8 @@ private:
     QVariantList m_wifiNetworks;
     QVariantList m_bluetoothDevices;
     QVariantList m_audioSinks;
+    QVariantList m_audioSources;
+    QVariantList m_appStreams;
     QString m_actionStatus;
 
     QString m_userName;

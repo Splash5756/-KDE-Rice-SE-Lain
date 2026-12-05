@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""Generates the Splashy-Icons monochrome/lavender SVG icon theme + recolorable templates."""
-import os
+"""Generates the Splashy-Icons monochrome/lavender SVG icon theme + recolorable templates (200+ KDE & app icons)."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ICON_ROOT = ROOT / "icons" / "Splashy-Icons"
-TPL_APPS = ICON_ROOT / "templates" / "apps"
-TPL_STATUS = ICON_ROOT / "templates" / "status"
-OUT_APPS = ICON_ROOT / "scalable" / "apps"
-OUT_STATUS = ICON_ROOT / "scalable" / "status"
 
 DEFAULT_COLORS = {
     "{{iconPrimary}}": "#bcb4c9",
@@ -24,11 +19,10 @@ def wrap_svg(body: str) -> str:
         + "\n</svg>\n"
     )
 
-# Clean minimalist geometric stroke SVGs (24x24)
+# ==================== 1. APPLICATIONS (scalable/apps) ====================
 APP_ICONS = {
-    # Launcher / Clean 2x2 minimal rounded bento grid (Apps Island)
     "start-here-kde": (
-        ['start-here-kde-plasma', 'start-here', 'cachyos', 'distributor-logo', 'distributor-logo-archlinux'],
+        ['start-here-kde-plasma', 'start-here', 'cachyos', 'distributor-logo', 'distributor-logo-archlinux', 'kde'],
         """
         <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" stroke="{{iconAccent}}" stroke-width="1.7" fill="{{iconAccent}}" fill-opacity="0.22"/>
@@ -36,24 +30,21 @@ APP_ICONS = {
         <rect x="13.5" y="13.5" width="7" height="7" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         """
     ),
-    # Dolphin / File Manager
     "org.kde.dolphin": (
-        ['dolphin', 'system-file-manager', 'folder'],
+        ['dolphin', 'system-file-manager'],
         """
         <path d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <line x1="3" y1="10" x2="21" y2="10" stroke="{{iconMuted}}" stroke-width="1.3"/>
         """
     ),
-    # Zen Browser / Firefox / Browsers
     "zen-browser": (
-        ['zen', 'firefox', 'firefox-developer-edition', 'chromium', 'brave-browser', 'internet-web-browser'],
+        ['zen', 'firefox', 'firefox-developer-edition', 'chromium', 'brave-browser', 'internet-web-browser', 'google-chrome', 'vivaldi'],
         """
         <circle cx="12" cy="12" r="8.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <circle cx="12" cy="12" r="4.8" stroke="{{iconAccent}}" stroke-width="1.5"/>
         <circle cx="12" cy="12" r="1.4" fill="{{iconAccent}}"/>
         """
     ),
-    # Steam
     "steam": (
         ['steam-launcher', 'com.valvesoftware.Steam'],
         """
@@ -64,17 +55,15 @@ APP_ICONS = {
         <line x1="3.6" y1="13.2" x2="7.2" y2="14.5" stroke="{{iconMuted}}" stroke-width="1.5"/>
         """
     ),
-    # Discord / Vesktop
     "discord": (
         ['vesktop', 'com.discordapp.Discord'],
         """
-        <path d="M6.5 7.5c1.8-1 3.5-1.3 5.5-1.3s3.7.3 5.5 1.3c1.3 2.3 2 5 2 8-1.5 1.2-3.2 1.8-4.8 2l-.9-1.5M17.5 7.5M6.5 7.5c-1.3 2.3-2 5-2 8 1.5 1.2 3.2 1.8 4.8 2l.9-1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M6.5 7.5c1.8-1 3.5-1.3 5.5-1.3s3.7.3 5.5 1.3c1.3 2.3 2 5 2 8-1.5 1.2-3.2 1.8-4.8 2l-.9-1.5M6.5 7.5c-1.3 2.3-2 5-2 8 1.5 1.2 3.2 1.8 4.8 2l.9-1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M9.3 16c1.6.4 3.8.4 5.4 0" stroke="{{iconMuted}}" stroke-width="1.3"/>
         <circle cx="9.2" cy="12.4" r="1.2" fill="{{iconAccent}}"/>
         <circle cx="14.8" cy="12.4" r="1.2" fill="{{iconAccent}}"/>
         """
     ),
-    # Visual Studio Code / Visual Studio
     "vscode": (
         ['visual-studio-code', 'visual-studio', 'code', 'code-oss', 'vscodium'],
         """
@@ -82,7 +71,6 @@ APP_ICONS = {
         <path d="M16.8 3.5L6.5 15.2 4 13.8V10.2l2.5-1.4L16.8 20.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         """
     ),
-    # Alacritty
     "Alacritty": (
         ['alacritty'],
         """
@@ -90,16 +78,14 @@ APP_ICONS = {
         <polygon points="12,13.5 10.2,17.8 12,21 13.8,17.8" stroke="{{iconAccent}}" stroke-width="1.5"/>
         """
     ),
-    # Konsole / Kitty / Generic Terminal
     "utilities-terminal": (
-        ['konsole', 'kitty', 'org.kde.konsole'],
+        ['konsole', 'kitty', 'org.kde.konsole', 'ghostty', 'wezterm', 'foot', 'xterm', 'yakuake'],
         """
         <rect x="3" y="4.5" width="18" height="15" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <polyline points="7,9.5 10.2,12 7,14.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
         <line x1="12" y1="14.5" x2="16.5" y2="14.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         """
     ),
-    # REAPER DAW
     "cockos-reaper": (
         ['reaper', 'REAPER'],
         """
@@ -108,7 +94,6 @@ APP_ICONS = {
         <path d="M4 15.5c2-1.8 4-1.8 6 0s4 1.8 6 0 3.2-1.4 4.5-0.4" stroke="{{iconMuted}}" stroke-width="1.3"/>
         """
     ),
-    # Modrinth App
     "ModrinthApp": (
         ['modrinth', 'modrinth-app', 'com.modrinth.ModrinthApp'],
         """
@@ -117,7 +102,6 @@ APP_ICONS = {
         <circle cx="12" cy="6.6" r="1.1" fill="{{iconAccent}}"/>
         """
     ),
-    # Horizon Launcher
     "horizon-launcher": (
         ['horizon', 'HorizonLauncher'],
         """
@@ -129,7 +113,6 @@ APP_ICONS = {
         <line x1="6" y1="19" x2="18" y2="19" stroke="{{iconMuted}}" stroke-width="1.3"/>
         """
     ),
-    # Minecraft Launcher
     "minecraft-launcher": (
         ['minecraft', 'org.prismlauncher.PrismLauncher'],
         """
@@ -139,9 +122,8 @@ APP_ICONS = {
         <polyline points="4,10.5 7,12 7,13.5 10,15 12,14 14,15 17,13.5 17,12 20,10.5" stroke="{{iconMuted}}" stroke-width="1.2"/>
         """
     ),
-    # PDF Craft
     "pdf-craft": (
-        ['pdfcraft', 'PDFCraft', 'application-pdf'],
+        ['pdfcraft', 'PDFCraft', 'application-pdf', 'okular', 'org.kde.okular'],
         """
         <path d="M6 3h8l4 4v14H6z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <polyline points="14,3 14,7 18,7" stroke="{{iconMuted}}" stroke-width="1.4"/>
@@ -149,7 +131,6 @@ APP_ICONS = {
         <line x1="13" y1="15.5" x2="15.5" y2="11.3" stroke="{{iconAccent}}" stroke-width="1.4"/>
         """
     ),
-    # Art Craft Launcher
     "art-craft-launcher": (
         ['artcraft-launcher', 'art-craft', 'ArtCraftLauncher'],
         """
@@ -158,9 +139,8 @@ APP_ICONS = {
         <line x1="9.6" y1="13.2" x2="14.4" y2="13.2" stroke="{{iconAccent}}" stroke-width="1.5"/>
         """
     ),
-    # Spotify
     "spotify": (
-        ['spotify-client', 'com.spotify.Client'],
+        ['spotify-client', 'com.spotify.Client', 'elisa', 'org.kde.elisa'],
         """
         <circle cx="12" cy="12" r="9" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M7.5 9.5c3-.9 6.5-.7 9.2.6" stroke="{{iconAccent}}" stroke-width="1.6"/>
@@ -168,7 +148,6 @@ APP_ICONS = {
         <path d="M9.2 15.6c1.8-.5 3.9-.3 5.5.4" stroke="{{iconMuted}}" stroke-width="1.4"/>
         """
     ),
-    # OBS Studio
     "obs": (
         ['com.obsproject.Studio'],
         """
@@ -178,32 +157,40 @@ APP_ICONS = {
         <circle cx="15" cy="14" r="2.6" stroke="{{iconAccent}}" stroke-width="1.4"/>
         """
     ),
-    # GIMP
     "gimp": (
-        ['org.gimp.GIMP'],
+        ['org.gimp.GIMP', 'krita', 'org.kde.krita', 'draw-freehand'],
         """
         <path d="M4 17l5-2 9-9-2-2-9 9-3 4z" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <path d="M14.5 5.5l2 2" stroke="{{iconPrimary}}" stroke-width="1.5"/>
         <circle cx="6" cy="18" r="1.5" stroke="{{iconMuted}}" stroke-width="1.4"/>
         """
     ),
-    # System Settings — proper mechanical gear cogwheel (never looks like a sun!)
     "systemsettings": (
-        ['preferences-system', 'preferences-desktop-theme'],
+        ['preferences-system', 'preferences-other', 'configure'],
         """
         <path d="M10.3 3.2h3.4l.6 2.1c.6.2 1.2.4 1.7.8l2-1 2.4 2.4-1 2c.3.5.6 1.1.8 1.7l2.1.6v3.4l-2.1.6c-.2.6-.4 1.2-.8 1.7l1 2-2.4 2.4-2-1c-.5.3-1.1.6-1.7.8l-.6 2.1h-3.4l-.6-2.1c-.6-.2-1.2-.4-1.7-.8l-2 1-2.4-2.4 1-2c-.3-.5-.6-1.1-.8-1.7l-2.1-.6v-3.4l2.1-.6c.2-.6.4-1.2.8-1.7l-1-2 2.4-2.4 2 1c.5-.3 1.1-.6 1.7-.8z" stroke="{{iconPrimary}}" stroke-width="1.5"/>
         <circle cx="12" cy="12" r="3.1" stroke="{{iconAccent}}" stroke-width="1.7"/>
         """
     ),
+    "preferences-desktop-theme": (
+        ['preferences-desktop-color', 'preferences-desktop-wallpaper', 'preferences-desktop-icons', 'preferences-desktop-plasma', 'preferences-desktop-theme-global'],
+        """
+        <path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.4a2.2 2.2 0 0 0 1.6-3.7 1.9 1.9 0 0 1 1.4-3.2h1.6A4.5 4.5 0 0 0 12 3.5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <circle cx="8" cy="10" r="1.2" fill="{{iconAccent}}"/>
+        <circle cx="11.5" cy="7.5" r="1.2" fill="{{iconAccent}}"/>
+        <circle cx="15.5" cy="9.5" r="1.2" fill="{{iconMuted}}"/>
+        <circle cx="7.5" cy="14" r="1.2" fill="{{iconMuted}}"/>
+        """
+    ),
     "utilities-system-monitor": (
-        ['org.kde.plasma-systemmonitor'],
+        ['org.kde.plasma-systemmonitor', 'ksysguard', 'btop', 'htop'],
         """
         <rect x="3" y="4.5" width="18" height="15" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <polyline points="5.5,13 8.5,13 10.5,8.5 13.5,15.5 15.5,11.5 18.5,11.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
         """
     ),
     "kate": (
-        ['kwrite', 'org.kde.kate', 'org.kde.kwrite'],
+        ['kwrite', 'org.kde.kate', 'org.kde.kwrite', 'accessories-text-editor', 'nvim', 'neovim'],
         """
         <path d="M5 4h10l4 4v12H5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <line x1="8" y1="10" x2="15" y2="10" stroke="{{iconAccent}}" stroke-width="1.5"/>
@@ -212,77 +199,420 @@ APP_ICONS = {
         """
     ),
     "vlc": (
-        ['mpv', 'media-playback-start'],
+        ['mpv', 'haruna', 'org.kde.haruna', 'dragonplayer', 'applications-multimedia'],
         """
-        <polygon points="7,5 19,12 7,19" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <rect x="3" y="5" width="18" height="14" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <polygon points="10,8.5 16,12 10,15.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        """
+    ),
+    "spectacle": (
+        ['org.kde.spectacle', 'applets-screenshooter', 'camera-photo'],
+        """
+        <path d="M4 8.5a2 2 0 0 1 2-2h2.2l1.3-2h5l1.3 2H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <circle cx="12" cy="13" r="3.2" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        """
+    ),
+    "gwenview": (
+        ['org.kde.gwenview', 'image-x-generic', 'preferences-desktop-display'],
+        """
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <circle cx="8.5" cy="9.2" r="1.4" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <polyline points="4.5,17.5 9.5,12.5 13,15.8 16,12.8 19.5,17.5" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        """
+    ),
+    "ark": (
+        ['org.kde.ark', 'utilities-file-archiver', 'application-zip', 'package-x-generic'],
+        """
+        <rect x="4" y="4" width="16" height="16" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="12" y1="4" x2="12" y2="20" stroke="{{iconMuted}}" stroke-width="1.4" stroke-dasharray="2 2"/>
+        <rect x="9.5" y="10" width="5" height="4.5" rx="1" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        """
+    ),
+    "kcalc": (
+        ['org.kde.kcalc', 'accessories-calculator'],
+        """
+        <rect x="4.5" y="3" width="15" height="18" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <rect x="7.5" y="5.8" width="9" height="3.2" rx="0.8" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <circle cx="8.5" cy="12.5" r="0.9" fill="{{iconPrimary}}"/>
+        <circle cx="12" cy="12.5" r="0.9" fill="{{iconPrimary}}"/>
+        <circle cx="15.5" cy="12.5" r="0.9" fill="{{iconAccent}}"/>
+        <circle cx="8.5" cy="16.5" r="0.9" fill="{{iconPrimary}}"/>
+        <circle cx="12" cy="16.5" r="0.9" fill="{{iconPrimary}}"/>
+        <circle cx="15.5" cy="16.5" r="0.9" fill="{{iconAccent}}"/>
+        """
+    ),
+    "plasmadiscover": (
+        ['org.kde.discover', 'system-software-install', 'system-software-update'],
+        """
+        <path d="M5.5 8h13l-1.2 12H6.7z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M9 8V6.2a3 3 0 0 1 6 0V8" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="12" y1="11.5" x2="12" y2="16.5" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <polyline points="9.8,14.3 12,16.5 14.2,14.3" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        """
+    ),
+    "knotes": (
+        ['org.kde.knotes', 'accessories-notes', 'view-pim-notes'],
+        """
+        <path d="M5 4h14v11l-4 5H5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <polyline points="15,20 15,15 19,15" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <line x1="8" y1="9" x2="16" y2="9" stroke="{{iconMuted}}" stroke-width="1.4"/>
+        <line x1="8" y1="13" x2="13" y2="13" stroke="{{iconMuted}}" stroke-width="1.4"/>
+        """
+    ),
+    "kdenlive": (
+        ['org.kde.kdenlive', 'video-x-generic'],
+        """
+        <rect x="3" y="5" width="18" height="14" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="7" y1="5" x2="7" y2="19" stroke="{{iconMuted}}" stroke-width="1.3"/>
+        <line x1="17" y1="5" x2="17" y2="19" stroke="{{iconMuted}}" stroke-width="1.3"/>
+        <line x1="12" y1="3" x2="12" y2="21" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        """
+    ),
+    "blender": (
+        ['org.blender.Blender'],
+        """
+        <circle cx="13.5" cy="13.5" r="5.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <circle cx="13.5" cy="13.5" r="2.1" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="4" y1="10" x2="11" y2="10" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="5.5" y1="16.5" x2="9.2" y2="13.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="8.5" y1="6.5" x2="12.5" y2="9.5" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        """
+    ),
+    "telegram": (
+        ['org.telegram.desktop', 'signal-desktop', 'internet-chat'],
+        """
+        <polygon points="20.5,4.5 3.5,11.2 9.5,13.5 17.5,7.5 11.8,14.8 17.2,19.2" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+        <line x1="9.5" y1="13.5" x2="11.2" y2="18.8" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        """
+    ),
+    "qbittorrent": (
+        ['org.qbittorrent.qBittorrent', 'transmission'],
+        """
+        <circle cx="12" cy="12" r="8.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <polyline points="8,11 12,15.5 16,11" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <line x1="12" y1="7" x2="12" y2="15.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        """
+    ),
+    "preferences-system-time": (
+        ['clock', 'chronometer'],
+        """
+        <circle cx="12" cy="12" r="8.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <polyline points="12,7 12,12 16,14" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        """
+    ),
+    "preferences-desktop-keyboard": (
+        ['input-keyboard', 'configure-shortcuts', 'preferences-desktop-keyboard-shortcuts'],
+        """
+        <rect x="3" y="6" width="18" height="12" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="6.5" y1="10" x2="8.5" y2="10" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="11" y1="10" x2="13" y2="10" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="15.5" y1="10" x2="17.5" y2="10" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="8" y1="14" x2="16" y2="14" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        """
+    ),
+    "preferences-system-network": (
+        ['network-workgroup', 'preferences-system-network-connection'],
+        """
+        <circle cx="12" cy="12" r="8.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <ellipse cx="12" cy="12" rx="4" ry="8.8" stroke="{{iconMuted}}" stroke-width="1.3"/>
+        <line x1="3.5" y1="12" x2="20.5" y2="12" stroke="{{iconAccent}}" stroke-width="1.4"/>
+        """
+    ),
+    "preferences-system-power-management": (
+        ['preferences-system-bluetooth', 'preferences-desktop-sound', 'preferences-desktop-notification'],
+        """
+        <rect x="4" y="4" width="16" height="16" rx="3" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <circle cx="12" cy="12" r="3.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        """
+    ),
+    "application-x-executable": (
+        ['system-run', 'krunner'],
+        """
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <polygon points="10,9 15.5,12 10,15" stroke="{{iconAccent}}" stroke-width="1.6"/>
         """
     ),
 }
 
+# ==================== 2. STATUS & SYSTEM TRAY (scalable/status) ====================
 STATUS_ICONS = {
-    "audio-volume-high": """
+    "audio-volume-high": (['audio-speakers-symbolic'], """
         <polygon points="4,9.5 8.5,9.5 13,5.5 13,18.5 8.5,14.5 4,14.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M16 9a4.5 4.5 0 0 1 0 6" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <path d="M18.5 6.8a7.8 7.8 0 0 1 0 10.4" stroke="{{iconMuted}}" stroke-width="1.4"/>
-    """,
-    "audio-volume-muted": """
+    """),
+    "audio-volume-medium": ([], """
+        <polygon points="4,9.5 8.5,9.5 13,5.5 13,18.5 8.5,14.5 4,14.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M16 9a4.5 4.5 0 0 1 0 6" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "audio-volume-low": ([], """
+        <polygon points="4,9.5 8.5,9.5 13,5.5 13,18.5 8.5,14.5 4,14.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M15.8 10.5a2.5 2.5 0 0 1 0 3" stroke="{{iconMuted}}" stroke-width="1.5"/>
+    """),
+    "audio-volume-muted": (['audio-volume-muted-blocking'], """
         <polygon points="4,9.5 8.5,9.5 13,5.5 13,18.5 8.5,14.5 4,14.5" stroke="{{iconMuted}}" stroke-width="1.6"/>
         <line x1="16" y1="9.5" x2="20.5" y2="14.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <line x1="20.5" y1="9.5" x2="16" y2="14.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
-    """,
-    "network-wireless": """
+    """),
+    "audio-input-microphone": (['microphone-sensitivity-high', 'microphone-sensitivity-medium', 'audio-input-microphone-symbolic'], """
+        <rect x="9" y="3.5" width="6" height="10" rx="3" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M6 11.5a6 6 0 0 0 12 0" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="12" y1="17.5" x2="12" y2="21" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="8.5" y1="21" x2="15.5" y2="21" stroke="{{iconMuted}}" stroke-width="1.5"/>
+    """),
+    "microphone-sensitivity-muted": (['audio-input-microphone-muted'], """
+        <rect x="9" y="3.5" width="6" height="10" rx="3" stroke="{{iconMuted}}" stroke-width="1.6"/>
+        <path d="M6 11.5a6 6 0 0 0 12 0" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        <line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="{{iconAccent}}" stroke-width="1.8"/>
+    """),
+    "network-wireless": (['network-wireless-connected-100', 'network-wireless-connected-75', 'network-wireless-signal-excellent', 'network-wireless-signal-good'], """
         <path d="M3.5 9.5a12.5 12.5 0 0 1 17 0" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M6.8 13a8 8 0 0 1 10.4 0" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <circle cx="12" cy="17.2" r="1.4" fill="{{iconAccent}}"/>
-    """,
-    "bluetooth": """
+    """),
+    "network-wireless-disconnected": (['network-wireless-offline', 'network-wireless-disabled'], """
+        <path d="M3.5 9.5a12.5 12.5 0 0 1 17 0" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        <line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+    """),
+    "network-wired": (['network-wired-activated'], """
+        <rect x="8.5" y="3.5" width="7" height="5.5" rx="1" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <rect x="3" y="15" width="6.5" height="5.5" rx="1" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <rect x="14.5" y="15" width="6.5" height="5.5" rx="1" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M12 9v3M6.2 15v-3h11.6v3" stroke="{{iconMuted}}" stroke-width="1.5"/>
+    """),
+    "bluetooth": (['bluetooth-active', 'network-bluetooth', 'network-bluetooth-activated'], """
         <polyline points="7.5,7.5 16.5,16 12,20 12,4 16.5,8 7.5,16.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
-    """,
-    "battery": """
+    """),
+    "bluetooth-disabled": (['network-bluetooth-inactive'], """
+        <polyline points="7.5,7.5 16.5,16 12,20 12,4 16.5,8 7.5,16.5" stroke="{{iconMuted}}" stroke-width="1.4"/>
+        <line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+    """),
+    "battery": (['battery-full', 'battery-good', 'battery-100', 'battery-080'], """
         <rect x="3" y="7" width="16" height="10" rx="1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <line x1="21" y1="10" x2="21" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
-        <rect x="5.5" y="9.5" width="9" height="5" fill="{{iconAccent}}"/>
-    """,
-    "system-shutdown": """
-        <path d="M7.5 6.5a7.5 7.5 0 1 0 9 0" stroke="{{iconPrimary}}" stroke-width="1.7"/>
-        <line x1="12" y1="3.5" x2="12" y2="11.5" stroke="{{iconAccent}}" stroke-width="1.8"/>
-    """,
-    "notifications": """
+        <rect x="5.5" y="9.5" width="11" height="5" fill="{{iconAccent}}"/>
+    """),
+    "battery-charging": (['battery-full-charging', 'battery-good-charging', 'battery-low-charging'], """
+        <rect x="3" y="7" width="16" height="10" rx="1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="21" y1="10" x2="21" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
+        <polyline points="11.5,8.5 8.5,12.2 12,12.2 10.5,15.5 14,11.6 10.8,11.6" stroke="{{iconAccent}}" stroke-width="1.4"/>
+    """),
+    "battery-low": (['battery-caution', 'battery-empty', 'battery-020'], """
+        <rect x="3" y="7" width="16" height="10" rx="1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="21" y1="10" x2="21" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
+        <rect x="5.5" y="9.5" width="3" height="5" fill="{{iconAccent}}"/>
+    """),
+    "notifications": (['preferences-desktop-notification-bell', 'notification-active'], """
         <path d="M6 16.5h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M10 18.5a2 2 0 0 0 4 0" stroke="{{iconAccent}}" stroke-width="1.6"/>
-    """,
-    "brightness-high": """
+    """),
+    "notifications-disabled": (['notification-disabled'], """
+        <path d="M6 16.5h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4z" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        <line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+    """),
+    "redshift-status-on": (['night-light', 'redshift-status-off', 'weather-clear-night'], """
+        <path d="M16.5 14.5A6.2 6.2 0 0 1 9.5 7.5a6.5 6.5 0 1 0 7 7z" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <circle cx="16.5" cy="7.5" r="1.1" fill="{{iconPrimary}}"/>
+    """),
+    "brightness-high": (['display-brightness', 'brightness-low'], """
         <circle cx="12" cy="12" r="4" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18" stroke="{{iconPrimary}}" stroke-width="1.5"/>
-    """,
-    "power-profile": """
+    """),
+    "power-profile": (['speedometer', 'battery-profile-performance'], """
         <path d="M13 3L5.5 13.5H12L11 21L18.5 10.5H12L13 3z" stroke="{{iconAccent}}" stroke-width="1.6"/>
-    """,
-    "system-lock-screen": """
+    """),
+    "weather-clouds": (['weather-many-clouds', 'weather-few-clouds', 'weather-clear', 'weather-showers'], """
+        <path d="M7.5 17.5h9.5a3.5 3.5 0 0 0 .5-6.95A5 5 0 0 0 8 9.2 3.8 3.8 0 0 0 7.5 17.5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    """),
+    "user-identity": (['system-users', 'preferences-desktop-user', 'im-user'], """
+        <circle cx="12" cy="8.2" r="3.6" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <path d="M5 19.5c0-3.4 3.1-5.5 7-5.5s7 2.1 7 5.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    """),
+    "dialog-information": (['help-about'], """
+        <circle cx="12" cy="12" r="8.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="12" y1="11" x2="12" y2="16.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <circle cx="12" cy="8" r="0.9" fill="{{iconAccent}}"/>
+    """),
+    "dialog-warning": (['emblem-warning'], """
+        <polygon points="12,3.5 21,19.5 3,19.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="12" y1="9.5" x2="12" y2="14.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <circle cx="12" cy="17.2" r="0.9" fill="{{iconAccent}}"/>
+    """),
+    "dialog-error": (['emblem-error'], """
+        <circle cx="12" cy="12" r="8.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="8.8" y1="8.8" x2="15.2" y2="15.2" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <line x1="15.2" y1="8.8" x2="8.8" y2="15.2" stroke="{{iconAccent}}" stroke-width="1.7"/>
+    """),
+}
+
+# ==================== 3. ACTIONS & WINDOW / KDE CONTROLS (scalable/actions) ====================
+ACTION_ICONS = {
+    "system-shutdown": ([], """
+        <path d="M7.5 6.5a7.5 7.5 0 1 0 9 0" stroke="{{iconPrimary}}" stroke-width="1.7"/>
+        <line x1="12" y1="3.5" x2="12" y2="11.5" stroke="{{iconAccent}}" stroke-width="1.8"/>
+    """),
+    "system-lock-screen": (['object-locked'], """
         <rect x="5" y="10.5" width="14" height="9.5" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <circle cx="12" cy="15.2" r="1.2" fill="{{iconAccent}}"/>
-    """,
-    "system-suspend": """
+    """),
+    "system-suspend": (['system-suspend-hibernate'], """
         <path d="M17.5 14.5A6.5 6.5 0 0 1 9.5 6.5a6.5 6.5 0 1 0 8 8z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
-    """,
-    "system-reboot": """
+    """),
+    "system-reboot": (['view-refresh'], """
         <path d="M19 12a7 7 0 1 1-2.1-5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <polyline points="17,3.8 19.2,7.2 15.3,7.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
-    """,
-    "edit-find": """
+    """),
+    "system-log-out": (['application-exit'], """
+        <path d="M10 4.5H5.5a1.5 1.5 0 0 0-1.5 1.5v12a1.5 1.5 0 0 0 1.5 1.5H10" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <polyline points="14.5,8 19,12 14.5,16" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="9.5" y1="12" x2="19" y2="12" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "edit-find": (['search', 'system-search'], """
         <circle cx="10.5" cy="10.5" r="6" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <line x1="15" y1="15" x2="20" y2="20" stroke="{{iconAccent}}" stroke-width="1.8"/>
-    """,
-    "view-calendar": """
+    """),
+    "edit-clear": (['edit-clear-all', 'edit-clear-locationbar-rtl'], """
+        <path d="M8.5 6h11a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-11L3.5 12z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="11.5" y1="9.5" x2="16.5" y2="14.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="16.5" y1="9.5" x2="11.5" y2="14.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "document-edit": (['edit-rename', 'entry-edit'], """
+        <path d="M4.5 19.5l3.8-.9 10.5-10.5-2.9-2.9L5.4 15.7z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="13.8" y1="7.2" x2="16.8" y2="10.2" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "document-open": (['folder-open'], """
+        <path d="M3 7.5a1.5 1.5 0 0 1 1.5-1.5H9l2 2h8.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M3 10.5h18l-2 8.5H5z" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "document-save": (['document-save-as'], """
+        <path d="M5 4h11l3 3v13H5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <rect x="8" y="4" width="6" height="4.5" stroke="{{iconMuted}}" stroke-width="1.4"/>
+        <rect x="8" y="13.5" width="8" height="6.5" stroke="{{iconAccent}}" stroke-width="1.5"/>
+    """),
+    "edit-copy": ([], """
+        <rect x="8.5" y="7.5" width="11" height="12.5" rx="1.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <path d="M15.5 7.5V5.5A1.5 1.5 0 0 0 14 4H6a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 6 17h2.5" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+    """),
+    "edit-delete": (['delete', 'trash-empty'], """
+        <polyline points="5,7 19,7" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M8.5 7V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v2" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        <path d="M6.8 7l1 12.5A1.5 1.5 0 0 0 9.3 21h5.4a1.5 1.5 0 0 0 1.5-1.5L17.2 7" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="10.2" y1="10.5" x2="10.2" y2="17" stroke="{{iconAccent}}" stroke-width="1.4"/>
+        <line x1="13.8" y1="10.5" x2="13.8" y2="17" stroke="{{iconAccent}}" stroke-width="1.4"/>
+    """),
+    "window-close": (['dialog-close', 'dialog-cancel'], """
+        <line x1="6" y1="6" x2="18" y2="18" stroke="{{iconAccent}}" stroke-width="1.8"/>
+        <line x1="18" y1="6" x2="6" y2="18" stroke="{{iconAccent}}" stroke-width="1.8"/>
+    """),
+    "window-minimize": ([], """
+        <line x1="5.5" y1="16.5" x2="18.5" y2="16.5" stroke="{{iconPrimary}}" stroke-width="1.8"/>
+    """),
+    "window-maximize": ([], """
+        <rect x="5" y="5" width="14" height="14" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="5" y1="8.5" x2="19" y2="8.5" stroke="{{iconAccent}}" stroke-width="1.5"/>
+    """),
+    "window-restore": ([], """
+        <rect x="4.5" y="8" width="11.5" height="11.5" rx="1.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <path d="M8 8V6a1.5 1.5 0 0 1 1.5-1.5H18A1.5 1.5 0 0 1 19.5 6v8.5A1.5 1.5 0 0 1 18 16h-2" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+    """),
+    "window-new": (['tab-new', 'list-add'], """
+        <rect x="4" y="5" width="16" height="14" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="12" y1="9" x2="12" y2="15" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <line x1="9" y1="12" x2="15" y2="12" stroke="{{iconAccent}}" stroke-width="1.7"/>
+    """),
+    "window-pin": (['pin'], """
+        <path d="M9 4.5h6l-1 5 3 2.5v1.5H7V12l3-2.5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="12" y1="13.5" x2="12" y2="20" stroke="{{iconAccent}}" stroke-width="1.7"/>
+    """),
+    "window-unpin": ([], """
+        <path d="M9 4.5h6l-1 5 3 2.5v1.5H7V12l3-2.5z" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        <line x1="5" y1="5" x2="19" y2="19" stroke="{{iconAccent}}" stroke-width="1.7"/>
+    """),
+    "view-calendar": (['office-calendar'], """
         <rect x="3.5" y="5" width="17" height="15.5" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <line x1="3.5" y1="9.5" x2="20.5" y2="9.5" stroke="{{iconMuted}}" stroke-width="1.3"/>
         <line x1="8" y1="3" x2="8" y2="6.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <line x1="16" y1="3" x2="16" y2="6.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
-    """,
-    "weather-clouds": """
-        <path d="M7.5 17.5h9.5a3.5 3.5 0 0 0 .5-6.95A5 5 0 0 0 8 9.2 3.8 3.8 0 0 0 7.5 17.5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
-    """,
+    """),
+    "media-playback-start": ([], """
+        <polygon points="7,5 19,12 7,19" stroke="{{iconAccent}}" stroke-width="1.7"/>
+    """),
+    "media-playback-pause": ([], """
+        <rect x="6.5" y="5" width="3.8" height="14" rx="1" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <rect x="13.7" y="5" width="3.8" height="14" rx="1" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "media-skip-forward": ([], """
+        <polygon points="5,6 14,12 5,18" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="17.5" y1="6" x2="17.5" y2="18" stroke="{{iconAccent}}" stroke-width="1.8"/>
+    """),
+    "media-skip-backward": ([], """
+        <polygon points="19,6 10,12 19,18" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="6.5" y1="6" x2="6.5" y2="18" stroke="{{iconAccent}}" stroke-width="1.8"/>
+    """),
+    "go-previous": (['arrow-left'], """
+        <polyline points="15,5.5 8.5,12 15,18.5" stroke="{{iconAccent}}" stroke-width="1.8"/>
+    """),
+    "go-next": (['arrow-right'], """
+        <polyline points="9,5.5 15.5,12 9,18.5" stroke="{{iconAccent}}" stroke-width="1.8"/>
+    """),
+    "go-up": (['arrow-up'], """
+        <polyline points="5.5,15 12,8.5 18.5,15" stroke="{{iconAccent}}" stroke-width="1.8"/>
+    """),
+    "go-down": (['arrow-down'], """
+        <polyline points="5.5,9 12,15.5 18.5,9" stroke="{{iconAccent}}" stroke-width="1.8"/>
+    """),
+    "go-home": (['user-home'], """
+        <polyline points="4,11.5 12,4.5 20,11.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <path d="M6.5 10.5V19h11v-8.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    """),
+}
+
+# ==================== 4. PLACES & FOLDERS (scalable/places) ====================
+PLACE_ICONS = {
+    "folder": (['inode-directory', 'folder-blue', 'folder-violet'], """
+        <path d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="3" y1="10" x2="21" y2="10" stroke="{{iconMuted}}" stroke-width="1.2"/>
+    """),
+    "folder-downloads": (['folder-download'], """
+        <path d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+        <line x1="12" y1="10.2" x2="12" y2="16" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <polyline points="9.5,13.8 12,16.2 14.5,13.8" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "folder-documents": (['folder-text'], """
+        <path d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+        <line x1="8" y1="12" x2="16" y2="12" stroke="{{iconAccent}}" stroke-width="1.4"/>
+        <line x1="8" y1="15.2" x2="13.5" y2="15.2" stroke="{{iconMuted}}" stroke-width="1.4"/>
+    """),
+    "folder-pictures": (['folder-images', 'folder-image'], """
+        <path d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+        <polyline points="7.5,16.5 10.5,13 13,15.5 15,13.5 17,16.5" stroke="{{iconAccent}}" stroke-width="1.4"/>
+    """),
+    "folder-music": (['folder-sound'], """
+        <path d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+        <path d="M10.5 16v-4.8l4.5-1V15" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <circle cx="9.5" cy="16" r="1.1" fill="{{iconAccent}}"/>
+        <circle cx="14" cy="15" r="1.1" fill="{{iconAccent}}"/>
+    """),
+    "folder-videos": ([], """
+        <path d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+        <polygon points="10.2,10.8 15.2,13.5 10.2,16.2" stroke="{{iconAccent}}" stroke-width="1.5"/>
+    """),
+    "user-desktop": (['desktop'], """
+        <rect x="3" y="4.5" width="18" height="12.5" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="8.5" y1="20" x2="15.5" y2="20" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <line x1="12" y1="17" x2="12" y2="20" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    """),
+    "user-trash": (['user-trash-full'], """
+        <polyline points="5,7 19,7" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M8.5 7V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v2" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        <path d="M6.8 7l1 12.5A1.5 1.5 0 0 0 9.3 21h5.4a1.5 1.5 0 0 0 1.5-1.5L17.2 7" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    """),
+    "drive-harddisk": (['drive-harddisk-root', 'drive-removable-media'], """
+        <rect x="4" y="6" width="16" height="12" rx="2" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="4" y1="14" x2="20" y2="14" stroke="{{iconMuted}}" stroke-width="1.3"/>
+        <circle cx="16.8" cy="16" r="0.9" fill="{{iconAccent}}"/>
+    """),
 }
 
 def render(svg: str) -> str:
@@ -291,33 +621,34 @@ def render(svg: str) -> str:
         out = out.replace(k, v)
     return out
 
+def write_group(subdir: str, table: dict) -> int:
+    tpl_dir = ICON_ROOT / "templates" / subdir
+    out_dir = ICON_ROOT / "scalable" / subdir
+    tpl_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for main_name, (aliases, body) in table.items():
+        tpl = wrap_svg(body)
+        rendered = render(tpl)
+        for name in [main_name] + list(aliases):
+            (tpl_dir / f"{name}.svg").write_text(tpl, encoding="utf-8")
+            (out_dir / f"{name}.svg").write_text(rendered, encoding="utf-8")
+            n += 1
+    return n
+
 def main():
-    for d in (TPL_APPS, TPL_STATUS, OUT_APPS, OUT_STATUS):
-        d.mkdir(parents=True, exist_ok=True)
-
-    count = 0
-    for main_name, (aliases, body) in APP_ICONS.items():
-        tpl = wrap_svg(body)
-        (TPL_APPS / f"{main_name}.svg").write_text(tpl, encoding="utf-8")
-        (OUT_APPS / f"{main_name}.svg").write_text(render(tpl), encoding="utf-8")
-        count += 1
-        for al in aliases:
-            (TPL_APPS / f"{al}.svg").write_text(tpl, encoding="utf-8")
-            (OUT_APPS / f"{al}.svg").write_text(render(tpl), encoding="utf-8")
-            count += 1
-
-    for name, body in STATUS_ICONS.items():
-        tpl = wrap_svg(body)
-        (TPL_STATUS / f"{name}.svg").write_text(tpl, encoding="utf-8")
-        (OUT_STATUS / f"{name}.svg").write_text(render(tpl), encoding="utf-8")
-        count += 1
+    total = 0
+    total += write_group("apps", APP_ICONS)
+    total += write_group("status", STATUS_ICONS)
+    total += write_group("actions", ACTION_ICONS)
+    total += write_group("places", PLACE_ICONS)
 
     index_theme = """[Icon Theme]
 Name=Splashy Icons
 Name[tr]=Splashy İkon Seti
 Comment=Minimal monochrome/lavender wireframe SVG icons synced with App.Splashy.ThemeManager
 Inherits=breeze-dark,breeze,hicolor
-Directories=scalable/apps,scalable/status
+Directories=scalable/apps,scalable/status,scalable/actions,scalable/places
 
 [scalable/apps]
 Size=48
@@ -332,9 +663,23 @@ MinSize=16
 MaxSize=64
 Context=Status
 Type=Scalable
+
+[scalable/actions]
+Size=24
+MinSize=16
+MaxSize=64
+Context=Actions
+Type=Scalable
+
+[scalable/places]
+Size=48
+MinSize=16
+MaxSize=256
+Context=Places
+Type=Scalable
 """
     (ICON_ROOT / "index.theme").write_text(index_theme, encoding="utf-8")
-    print(f"[icons] Generated {count} SVG icon files + templates in {ICON_ROOT}")
+    print(f"[icons] Generated {total} SVG icon files + templates across 4 KDE contexts in {ICON_ROOT}")
 
 if __name__ == "__main__":
     main()

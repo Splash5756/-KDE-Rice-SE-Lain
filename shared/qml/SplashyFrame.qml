@@ -1,13 +1,14 @@
 import QtQuick
 import "."
 
-// Common Splashy frame driven by SplashyThemeEngine XML/HTML + per-widget overrides.
+// Common Splashy frame driven by SplashyThemeEngine XML/HTML + per-widget hitbox & border overrides.
 // Strictly acyclic layout (ZERO binding loops!):
 //   frame.width/height -> contentHost -> contentImplicit -> visualWidth/visualHeight -> Canvas
 // Features:
 //  - Always-available border title & footer (defaultTitle fallback + XML + override)
 //  - Smooth rounded corners (cornerRadius) on BOTH base border AND thicker brighter L-corners
-//  - 3 overflow modes: "expand" | "wrap" | "overflow"
+//  - 4 overflow modes: "expand" | "fit" | "wrap" | "overflow"
+//  - Per-widget hitbox/border fine-tuning (insetX/Y, offsetX/Y, borderWidth, padding, corner length/thickness)
 Item {
     id: frame
 
@@ -18,8 +19,16 @@ Item {
     property string titleOverride: ""
     property string footerOverride: ""
     property string frameStyleOverride: ""    // "" = inherit XML, or "box" | "brackets" | "none"
-    property string overflowModeOverride: ""  // "" = inherit XML, or "expand" | "wrap" | "overflow"
+    property string overflowModeOverride: ""  // "" = inherit XML, or "expand" | "fit" | "wrap" | "overflow"
     property int cornerRadiusOverride: -1     // -1 = inherit ThemeManager cornerRadius
+    property int borderWidthOverride: -1      // -1 = inherit ThemeManager borderWidth
+    property int paddingOverride: -1          // -1 = inherit ThemeManager padding
+    property int cornerLengthOverride: -1     // -1 = inherit ThemeManager cornerLength
+    property int cornerThicknessOverride: -1  // -1 = inherit ThemeManager cornerThickness
+    property int insetXOverride: 0            // horizontal frame inset inside hitbox
+    property int insetYOverride: 0            // vertical frame inset inside hitbox
+    property int offsetXOverride: 0           // horizontal visual nudge
+    property int offsetYOverride: 0           // vertical visual nudge
     property bool focusedHighlight: false
 
     default property alias contentData: contentContainer.data
@@ -45,14 +54,24 @@ Item {
         return wFooter.length > 0 ? wFooter : defaultFooter
     }
     readonly property int effectiveRadius: cornerRadiusOverride >= 0 ? cornerRadiusOverride : Math.max(0, theme.cornerRadius)
+    readonly property int effectiveBorderWidth: borderWidthOverride >= 0 ? borderWidthOverride : Math.max(0, theme.borderWidth)
+    readonly property int effectiveCornerLength: cornerLengthOverride >= 0 ? cornerLengthOverride : Math.max(0, theme.cornerLength)
+    readonly property int effectiveCornerThickness: cornerThicknessOverride >= 0 ? cornerThicknessOverride : Math.max(1, theme.cornerThickness)
 
     readonly property bool showFrame: effectiveStyle !== "none"
     readonly property bool showTitle: theme.showTitle && effectiveTitle.length > 0 && showFrame
     readonly property bool showFooter: theme.showFooter && effectiveFooter.length > 0 && showFrame
-    readonly property int pad: Math.max(4, theme.padding)
+    readonly property int pad: paddingOverride >= 0 ? paddingOverride : Math.max(4, theme.padding)
+
+    readonly property int insetX: Math.max(0, insetXOverride)
+    readonly property int insetY: Math.max(0, insetYOverride)
+    readonly property real boxX: insetX + offsetXOverride
+    readonly property real boxY: insetY + offsetYOverride
+    readonly property real availW: Math.max(0, frame.width - insetX * 2)
+    readonly property real availH: Math.max(0, frame.height - insetY * 2)
 
     // Helper for child Text elements
-    readonly property int textWrapMode: effectiveOverflow === "wrap" ? Text.Wrap : Text.NoWrap
+    readonly property int textWrapMode: (effectiveOverflow === "wrap" || effectiveOverflow === "fit") ? Text.Wrap : Text.NoWrap
 
     readonly property int _topMargin: showTitle ? Math.max(8, Math.ceil(titleText.implicitHeight / 2)) : 0
     readonly property int _bottomMargin: showFooter ? Math.max(8, Math.ceil(footerText.implicitHeight / 2)) : 0
@@ -83,16 +102,16 @@ Item {
 
     // Visual frame dimensions (strictly one-way from frame.width/height + measured content)
     readonly property real visualWidth: effectiveOverflow === "expand"
-        ? Math.max(frame.width, measuredContentWidth + pad * 2)
-        : frame.width
+        ? Math.max(availW, measuredContentWidth + pad * 2)
+        : availW
     readonly property real visualHeight: effectiveOverflow === "expand"
-        ? Math.max(frame.height, measuredContentHeight + pad * 2 + _topMargin + _bottomMargin)
-        : frame.height
+        ? Math.max(availH, measuredContentHeight + pad * 2 + _topMargin + _bottomMargin)
+        : availH
 
     // Optional tinted translucent background
     Rectangle {
-        x: 0
-        y: frame._topMargin
+        x: frame.boxX
+        y: frame.boxY + frame._topMargin
         width: Math.max(0, frame.visualWidth)
         height: Math.max(0, frame.visualHeight - frame._topMargin - frame._bottomMargin)
         radius: frame.effectiveRadius
@@ -103,8 +122,8 @@ Item {
     // Crisp border + thicker, brighter L-shaped corners with smooth cornerRadius support
     Canvas {
         id: borderCanvas
-        x: 0
-        y: 0
+        x: frame.boxX
+        y: frame.boxY
         width: Math.max(0, frame.visualWidth)
         height: Math.max(0, frame.visualHeight)
         visible: frame.showFrame
@@ -112,10 +131,10 @@ Item {
 
         property color strokeColor: frame.focusedHighlight ? frame.theme.accent : frame.theme.border
         property color cornerColor: frame.focusedHighlight ? frame.theme.accent : frame.theme.borderStrong
-        property int lineWidth: frame.theme.borderWidth
-        property bool cornerAccent: frame.theme.cornerAccent
-        property int cornerThickness: frame.theme.cornerThickness
-        property int cornerLength: frame.theme.cornerLength
+        property int lineWidth: frame.effectiveBorderWidth
+        property bool cornerAccent: frame.theme.cornerAccent && frame.effectiveCornerLength > 0
+        property int cornerThickness: frame.effectiveCornerThickness
+        property int cornerLength: frame.effectiveCornerLength
         property int radius: frame.effectiveRadius
         property string style: frame.effectiveStyle
         property real titleGapWidth: titleText.visible ? (titleText.implicitWidth + 14) : 0
@@ -138,8 +157,8 @@ Item {
             const ctx = getContext("2d")
             ctx.reset()
 
-            const bw = Math.max(1, lineWidth)
-            const cw = Math.max(bw, cornerThickness)
+            const bw = Math.max(0, lineWidth)
+            const cw = Math.max(bw > 0 ? bw : 1, cornerThickness)
             const inset = cw / 2
             const left = inset
             const right = width - inset
@@ -150,11 +169,11 @@ Item {
             if (w <= 4 || h <= 4) return
 
             const r = Math.min(Math.max(0, radius), w / 2 - 1, h / 2 - 1)
-            const cLen = Math.min(Math.max(6, cornerLength), w / 3, h / 3)
+            const cLen = Math.min(Math.max(4, cornerLength), w / 3, h / 3)
             const arm = Math.max(cLen, r + 4)
 
             // 1. Base thin rounded border ("box" style)
-            if (style !== "brackets") {
+            if (style !== "brackets" && bw > 0) {
                 ctx.strokeStyle = strokeColor
                 ctx.lineWidth = bw
                 ctx.lineCap = "round"
@@ -165,7 +184,6 @@ Item {
                 const footerEnd = right - Math.max(14, r + 8)
                 const footerStart = footerEnd - footerGapWidth
 
-                // Top edge (with optional gap for title)
                 if (titleGapWidth > 0 && titleEnd < right - r - 4) {
                     ctx.moveTo(left + r, top)
                     if (titleStart > left + r) ctx.lineTo(titleStart, top)
@@ -176,12 +194,10 @@ Item {
                     ctx.lineTo(right - r, top)
                 }
 
-                // Top-right corner + Right edge + Bottom-right corner
                 if (r > 0) ctx.arcTo(right, top, right, top + r, r)
                 ctx.lineTo(right, bottom - r)
                 if (r > 0) ctx.arcTo(right, bottom, right - r, bottom, r)
 
-                // Bottom edge (with optional gap for footer)
                 if (footerGapWidth > 0 && footerStart > left + r + 4) {
                     if (footerEnd < right - r) ctx.lineTo(footerEnd, bottom)
                     ctx.moveTo(footerStart, bottom)
@@ -190,7 +206,6 @@ Item {
                     ctx.lineTo(left + r, bottom)
                 }
 
-                // Bottom-left corner + Left edge + Top-left corner
                 if (r > 0) ctx.arcTo(left, bottom, left, bottom - r, r)
                 ctx.lineTo(left, top + r)
                 if (r > 0) ctx.arcTo(left, top, left + r, top, r)
@@ -199,31 +214,27 @@ Item {
             }
 
             // 2. Thicker, brighter rounded L-corners ("brackets" or "box" + cornerAccent)
-            if (style === "brackets" || cornerAccent) {
+            if ((style === "brackets" || cornerAccent) && cornerLength > 0) {
                 ctx.strokeStyle = cornerColor
                 ctx.lineWidth = cw
                 ctx.lineCap = r > 0 ? "round" : "square"
                 ctx.beginPath()
 
-                // Top-left corner
                 ctx.moveTo(left, top + arm)
                 ctx.lineTo(left, top + r)
                 if (r > 0) ctx.arcTo(left, top, left + r, top, r)
                 ctx.lineTo(left + Math.min(arm, titleGapWidth > 0 ? Math.max(r + 6, 12) : arm), top)
 
-                // Top-right corner
                 ctx.moveTo(right - arm, top)
                 ctx.lineTo(right - r, top)
                 if (r > 0) ctx.arcTo(right, top, right, top + r, r)
                 ctx.lineTo(right, top + arm)
 
-                // Bottom-left corner
                 ctx.moveTo(left, bottom - arm)
                 ctx.lineTo(left, bottom - r)
                 if (r > 0) ctx.arcTo(left, bottom, left + r, bottom, r)
                 ctx.lineTo(left + arm, bottom)
 
-                // Bottom-right corner
                 ctx.moveTo(right - Math.min(arm, footerGapWidth > 0 ? Math.max(r + 6, 12) : arm), bottom)
                 ctx.lineTo(right - r, bottom)
                 if (r > 0) ctx.arcTo(right, bottom, right, bottom - r, r)
@@ -244,8 +255,8 @@ Item {
         color: frame.theme.muted
         font.family: frame.theme.monoFont
         font.pixelSize: Math.max(9, frame.theme.titleFontSize)
-        x: Math.max(19, frame.effectiveRadius + 13)
-        y: 0
+        x: frame.boxX + Math.max(19, frame.effectiveRadius + 13)
+        y: frame.boxY
     }
 
     // Footer text sitting cleanly in the bottom border gap
@@ -258,23 +269,23 @@ Item {
         color: frame.theme.muted
         font.family: frame.theme.monoFont
         font.pixelSize: Math.max(9, frame.theme.titleFontSize - 1)
-        x: Math.max(12, frame.visualWidth - implicitWidth - Math.max(19, frame.effectiveRadius + 13))
-        y: frame.visualHeight - implicitHeight
+        x: frame.boxX + Math.max(12, frame.visualWidth - implicitWidth - Math.max(19, frame.effectiveRadius + 13))
+        y: frame.boxY + frame.visualHeight - implicitHeight
     }
 
-    // Inner viewport: strictly sized from frame.width/height (NO cycle back to visualWidth!)
+    // Inner viewport: strictly sized from availW/availH (NO cycle back to visualWidth!)
     Flickable {
         id: viewport
-        x: frame.pad
-        y: frame._topMargin + frame.pad
-        width: Math.max(0, frame.width - frame.pad * 2)
-        height: Math.max(0, frame.height - frame._topMargin - frame._bottomMargin - frame.pad * 2)
+        x: frame.boxX + frame.pad
+        y: frame.boxY + frame._topMargin + frame.pad
+        width: Math.max(0, frame.availW - frame.pad * 2)
+        height: Math.max(0, frame.availH - frame._topMargin - frame._bottomMargin - frame.pad * 2)
 
-        clip: frame.effectiveOverflow === "wrap"
-        interactive: frame.effectiveOverflow === "wrap" && frame.measuredContentHeight > height + 1
+        clip: frame.effectiveOverflow === "wrap" || frame.effectiveOverflow === "fit"
+        interactive: (frame.effectiveOverflow === "wrap" || frame.effectiveOverflow === "fit") && frame.measuredContentHeight > height + 1
         boundsBehavior: Flickable.StopAtBounds
         contentWidth: width
-        contentHeight: frame.effectiveOverflow === "wrap"
+        contentHeight: (frame.effectiveOverflow === "wrap" || frame.effectiveOverflow === "fit")
             ? Math.max(height, frame.measuredContentHeight)
             : height
 

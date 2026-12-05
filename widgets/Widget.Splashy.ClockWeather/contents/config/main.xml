@@ -15,7 +15,7 @@
     <entry name="weatherLat" type="Double"><default>41.0082</default></entry>
     <entry name="weatherLon" type="Double"><default>28.9784</default></entry>
     <entry name="weatherFahrenheit" type="Bool"><default>false</default></entry>
-    <entry name="weatherLanguage" type="String"><default>tr</default></entry>
+    <entry name="weatherLanguage" type="String"><default>auto</default></entry>
     <entry name="weatherExtraArg" type="String"><default></default></entry>
     <entry name="weatherPollMinutes" type="Int"><default>30</default></entry>
   </group>
@@ -30,5 +30,13 @@
     <entry name="frameStyleOverride" type="String"><default></default></entry>
     <entry name="overflowModeOverride" type="String"><default></default></entry>
     <entry name="cornerRadiusOverride" type="Int"><default>-1</default></entry>
+    <entry name="borderWidthOverride" type="Int"><default>-1</default></entry>
+    <entry name="paddingOverride" type="Int"><default>-1</default></entry>
+    <entry name="cornerLengthOverride" type="Int"><default>-1</default></entry>
+    <entry name="cornerThicknessOverride" type="Int"><default>-1</default></entry>
+    <entry name="insetXOverride" type="Int"><default>0</default></entry>
+    <entry name="insetYOverride" type="Int"><default>0</default></entry>
+    <entry name="offsetXOverride" type="Int"><default>0</default></entry>
+    <entry name="offsetYOverride" type="Int"><default>0</default></entry>
   </group>
 </kcfg>

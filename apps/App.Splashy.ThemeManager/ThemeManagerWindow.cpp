@@ -9,31 +9,57 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMessageBox>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QScrollArea>
+#include <QSplitter>
 #include <QStandardPaths>
 #include <QVBoxLayout>
 
 ThemeManagerWindow::ThemeManagerWindow(QWidget *parent)
     : QMainWindow(parent) {
-    setWindowTitle(QStringLiteral("App.Splashy.ThemeManager — Splashy Tema Yöneticisi"));
-    resize(880, 680);
+    resize(920, 700);
+    loadCommands();
     buildUi();
     syncUiFromEngine();
     updatePreview();
 }
 
+QString ThemeManagerWindow::trKey(const QString &key, const QString &fallback) const {
+    return m_engine.t(key, fallback);
+}
+
+void ThemeManagerWindow::rebuildLocalizedUi() {
+    const int curTab = m_tabs ? m_tabs->currentIndex() : 0;
+    m_colorButtons.clear();
+    m_panelColorButtons.clear();
+    m_extraColorButtons.clear();
+    buildUi();
+    syncUiFromEngine();
+    if (m_tabs && curTab >= 0 && curTab < m_tabs->count()) {
+        m_tabs->setCurrentIndex(curTab);
+    }
+    updatePreview();
+}
+
 void ThemeManagerWindow::buildUi() {
+    setWindowTitle(trKey(QStringLiteral("tm_window_title"), QStringLiteral("App.Splashy.ThemeManager — Splashy Theme Manager")));
+
     auto *central = new QWidget(this);
     auto *rootLay = new QVBoxLayout(central);
     rootLay->setContentsMargins(12, 12, 12, 12);
     rootLay->setSpacing(10);
 
-    // Top bar: presets + import/export
+    // Top bar: presets + language selector + import/export
     auto *topRow = new QHBoxLayout();
-    topRow->addWidget(new QLabel(QStringLiteral("Hazır Tema:"), this));
+    topRow->addWidget(new QLabel(trKey(QStringLiteral("tm_preset_label"), QStringLiteral("Preset Theme:")), this));
     m_presetCombo = new QComboBox(this);
-    m_presetCombo->addItem(QStringLiteral("Mevcut (~/.config/splashy/theme.xml)"), QString());
+    m_presetCombo->addItem(trKey(QStringLiteral("tm_preset_current"), QStringLiteral("Current (~/.config/splashy/theme.xml)")), QString());
     const QString themesDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/splashy/themes");
     QDir td(themesDir);
     if (td.exists()) {
@@ -44,11 +70,24 @@ void ThemeManagerWindow::buildUi() {
     connect(m_presetCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &ThemeManagerWindow::onPresetChanged);
     topRow->addWidget(m_presetCombo, 1);
 
-    auto *importBtn = new QPushButton(QStringLiteral("XML / HTML Yükle..."), this);
+    topRow->addWidget(new QLabel(trKey(QStringLiteral("tm_lang_label"), QStringLiteral("Language:")), this));
+    m_langCombo = new QComboBox(this);
+    for (const QString &code : SplashyThemeEngine::discoverLocaleCodes()) {
+        m_langCombo->addItem(m_engine.languageDisplayName(code), code);
+    }
+    connect(m_langCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
+        if (m_updatingUi) return;
+        const QString xml = generateXmlFromVisuals();
+        m_engine.loadXmlString(xml);
+        rebuildLocalizedUi();
+    });
+    topRow->addWidget(m_langCombo);
+
+    auto *importBtn = new QPushButton(trKey(QStringLiteral("tm_btn_import"), QStringLiteral("Import XML / HTML...")), this);
     connect(importBtn, &QPushButton::clicked, this, &ThemeManagerWindow::onImportXml);
     topRow->addWidget(importBtn);
 
-    auto *exportBtn = new QPushButton(QStringLiteral("XML / HTML Dışa Aktar..."), this);
+    auto *exportBtn = new QPushButton(trKey(QStringLiteral("tm_btn_export"), QStringLiteral("Export XML / HTML...")), this);
     connect(exportBtn, &QPushButton::clicked, this, &ThemeManagerWindow::onExportXml);
     topRow->addWidget(exportBtn);
     rootLay->addLayout(topRow);
@@ -63,30 +102,30 @@ void ThemeManagerWindow::buildUi() {
     auto *palVBox = new QVBoxLayout(palContainer);
 
     auto *nameRow = new QHBoxLayout();
-    nameRow->addWidget(new QLabel(QStringLiteral("Tema Adı:")));
+    nameRow->addWidget(new QLabel(trKey(QStringLiteral("tm_theme_name"), QStringLiteral("Theme Name:"))));
     m_themeNameEdit = new QLineEdit();
     connect(m_themeNameEdit, &QLineEdit::textEdited, this, &ThemeManagerWindow::onVisualChanged);
     nameRow->addWidget(m_themeNameEdit);
     palVBox->addLayout(nameRow);
 
-    auto *colorGroup = new QGroupBox(QStringLiteral("Renk Paleti"));
+    auto *colorGroup = new QGroupBox(trKey(QStringLiteral("tm_group_palette"), QStringLiteral("Color Palette")));
     auto *colorGrid = new QGridLayout(colorGroup);
     const QList<QPair<QString, QString>> colorDefs = {
-        {QStringLiteral("background"), QStringLiteral("Arka Plan")},
-        {QStringLiteral("surface"), QStringLiteral("Yüzey")},
-        {QStringLiteral("border"), QStringLiteral("Çerçeve")},
-        {QStringLiteral("borderStrong"), QStringLiteral("Güçlü Çerçeve")},
-        {QStringLiteral("text"), QStringLiteral("Ana Metin")},
-        {QStringLiteral("textSecondary"), QStringLiteral("İkincil Metin")},
-        {QStringLiteral("muted"), QStringLiteral("Soluk / Başlık")},
-        {QStringLiteral("accent"), QStringLiteral("Vurgu")},
-        {QStringLiteral("barFill"), QStringLiteral("Bar Dolgu")},
-        {QStringLiteral("barTrack"), QStringLiteral("Bar Zemin")},
-        {QStringLiteral("chartLine"), QStringLiteral("Grafik Çizgi")},
-        {QStringLiteral("chartFill"), QStringLiteral("Grafik Dolgu")},
-        {QStringLiteral("chartGrid"), QStringLiteral("Grafik Izgara")},
-        {QStringLiteral("warning"), QStringLiteral("Uyarı")},
-        {QStringLiteral("critical"), QStringLiteral("Kritik")}
+        {QStringLiteral("background"),    trKey(QStringLiteral("col_background"), QStringLiteral("Background"))},
+        {QStringLiteral("surface"),       trKey(QStringLiteral("col_surface"), QStringLiteral("Surface"))},
+        {QStringLiteral("border"),        trKey(QStringLiteral("col_border"), QStringLiteral("Border"))},
+        {QStringLiteral("borderStrong"),  trKey(QStringLiteral("col_borderStrong"), QStringLiteral("Strong Border"))},
+        {QStringLiteral("text"),          trKey(QStringLiteral("col_text"), QStringLiteral("Primary Text"))},
+        {QStringLiteral("textSecondary"), trKey(QStringLiteral("col_textSecondary"), QStringLiteral("Secondary Text"))},
+        {QStringLiteral("muted"),         trKey(QStringLiteral("col_muted"), QStringLiteral("Muted / Label"))},
+        {QStringLiteral("accent"),        trKey(QStringLiteral("col_accent"), QStringLiteral("Accent"))},
+        {QStringLiteral("barFill"),       trKey(QStringLiteral("col_barFill"), QStringLiteral("Bar Fill"))},
+        {QStringLiteral("barTrack"),      trKey(QStringLiteral("col_barTrack"), QStringLiteral("Bar Track"))},
+        {QStringLiteral("chartLine"),     trKey(QStringLiteral("col_chartLine"), QStringLiteral("Chart Line"))},
+        {QStringLiteral("chartFill"),     trKey(QStringLiteral("col_chartFill"), QStringLiteral("Chart Fill"))},
+        {QStringLiteral("chartGrid"),     trKey(QStringLiteral("col_chartGrid"), QStringLiteral("Chart Grid"))},
+        {QStringLiteral("warning"),       trKey(QStringLiteral("col_warning"), QStringLiteral("Warning"))},
+        {QStringLiteral("critical"),      trKey(QStringLiteral("col_critical"), QStringLiteral("Critical"))}
     };
 
     for (int i = 0; i < colorDefs.size(); ++i) {
@@ -99,7 +138,7 @@ void ThemeManagerWindow::buildUi() {
         btn->setMinimumWidth(100);
         connect(btn, &QPushButton::clicked, this, [this, key, btn]() {
             QColor cur(m_colorValues.value(key, QStringLiteral("#ffffff")));
-            QColor picked = QColorDialog::getColor(cur, this, QStringLiteral("Renk Seç: ") + key);
+            QColor picked = QColorDialog::getColor(cur, this, trKey(QStringLiteral("tm_pick_color"), QStringLiteral("Pick Color: ")) + key);
             if (picked.isValid()) {
                 m_colorValues[key] = picked.name();
                 setColorButton(btn, picked.name());
@@ -112,13 +151,13 @@ void ThemeManagerWindow::buildUi() {
     palVBox->addWidget(colorGroup);
 
     auto *rampRow = new QHBoxLayout();
-    rampRow->addWidget(new QLabel(QStringLiteral("Palet Şeridi (virgülle):")));
+    rampRow->addWidget(new QLabel(trKey(QStringLiteral("tm_ramp_label"), QStringLiteral("Palette Ramp (comma-separated):"))));
     m_rampEdit = new QLineEdit();
     connect(m_rampEdit, &QLineEdit::textEdited, this, &ThemeManagerWindow::onVisualChanged);
     rampRow->addWidget(m_rampEdit);
     palVBox->addLayout(rampRow);
 
-    auto *typoGroup = new QGroupBox(QStringLiteral("Tipografi"));
+    auto *typoGroup = new QGroupBox(trKey(QStringLiteral("tm_group_typo"), QStringLiteral("Typography")));
     auto *typoForm = new QFormLayout(typoGroup);
     m_monoFontCombo = new QFontComboBox();
     m_serifFontCombo = new QFontComboBox();
@@ -132,15 +171,15 @@ void ThemeManagerWindow::buildUi() {
     connect(m_titleFontSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
     connect(m_clockFontSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
 
-    typoForm->addRow(QStringLiteral("Monospace Font:"), m_monoFontCombo);
-    typoForm->addRow(QStringLiteral("Serif (Saat) Font:"), m_serifFontCombo);
-    typoForm->addRow(QStringLiteral("Temel Font Boyutu:"), m_baseFontSpin);
-    typoForm->addRow(QStringLiteral("Başlık Font Boyutu:"), m_titleFontSpin);
-    typoForm->addRow(QStringLiteral("Saat Font Boyutu:"), m_clockFontSpin);
+    typoForm->addRow(trKey(QStringLiteral("tm_mono_font"), QStringLiteral("Monospace Font:")), m_monoFontCombo);
+    typoForm->addRow(trKey(QStringLiteral("tm_serif_font"), QStringLiteral("Serif (Clock) Font:")), m_serifFontCombo);
+    typoForm->addRow(trKey(QStringLiteral("tm_base_font"), QStringLiteral("Base Font Size:")), m_baseFontSpin);
+    typoForm->addRow(trKey(QStringLiteral("tm_title_font"), QStringLiteral("Title Font Size:")), m_titleFontSpin);
+    typoForm->addRow(trKey(QStringLiteral("tm_clock_font"), QStringLiteral("Clock Font Size:")), m_clockFontSpin);
     palVBox->addWidget(typoGroup);
     palVBox->addStretch();
     palScroll->setWidget(palContainer);
-    m_tabs->addTab(palScroll, QStringLiteral("Palet & Tipografi"));
+    m_tabs->addTab(palScroll, trKey(QStringLiteral("tm_tab_palette"), QStringLiteral("Palette & Typography")));
 
     // --- Tab 2: Frame & Charts ---
     auto *fcScroll = new QScrollArea(this);
@@ -148,23 +187,23 @@ void ThemeManagerWindow::buildUi() {
     auto *fcContainer = new QWidget();
     auto *fcVBox = new QVBoxLayout(fcContainer);
 
-    auto *frameGroup = new QGroupBox(QStringLiteral("Ortak Çerçeve, Başlık ve Arka Plan"));
+    auto *frameGroup = new QGroupBox(trKey(QStringLiteral("tm_group_frame"), QStringLiteral("Shared Frame, Header & Background")));
     auto *frameForm = new QFormLayout(frameGroup);
     m_frameStyleCombo = new QComboBox();
     m_frameStyleCombo->addItems({QStringLiteral("box"), QStringLiteral("brackets"), QStringLiteral("none")});
     m_borderWidthSpin = new QSpinBox(); m_borderWidthSpin->setRange(0, 6);
-    m_cornerAccentCheck = new QCheckBox(QStringLiteral("Köşeleri daha kalın ve açık vurgula"));
+    m_cornerAccentCheck = new QCheckBox(trKey(QStringLiteral("tm_corner_accent"), QStringLiteral("Highlight corners thicker and brighter")));
     m_cornerThicknessSpin = new QSpinBox(); m_cornerThicknessSpin->setRange(1, 8);
     m_cornerLengthSpin = new QSpinBox(); m_cornerLengthSpin->setRange(4, 48);
     m_overflowModeCombo = new QComboBox();
-    m_overflowModeCombo->addItem(QStringLiteral("Çerçeveyi Genişlet (expand)"), QStringLiteral("expand"));
-    m_overflowModeCombo->addItem(QStringLiteral("İçerde Tut / Aşağı Kaydır (wrap)"), QStringLiteral("wrap"));
-    m_overflowModeCombo->addItem(QStringLiteral("Taşmaya İzin Ver (overflow)"), QStringLiteral("overflow"));
+    m_overflowModeCombo->addItem(trKey(QStringLiteral("cfg_overflow_expand"), QStringLiteral("Expand Frame (expand)")), QStringLiteral("expand"));
+    m_overflowModeCombo->addItem(trKey(QStringLiteral("cfg_overflow_wrap"), QStringLiteral("Wrap Inside (wrap)")), QStringLiteral("wrap"));
+    m_overflowModeCombo->addItem(trKey(QStringLiteral("cfg_overflow_overflow"), QStringLiteral("Allow Overflow (overflow)")), QStringLiteral("overflow"));
     m_cornerRadiusSpin = new QSpinBox(); m_cornerRadiusSpin->setRange(0, 24);
     m_paddingSpin = new QSpinBox(); m_paddingSpin->setRange(0, 40);
     m_bgOpacitySpin = new QDoubleSpinBox(); m_bgOpacitySpin->setRange(0.0, 1.0); m_bgOpacitySpin->setSingleStep(0.05);
-    m_showTitleCheck = new QCheckBox(QStringLiteral("Üst başlığı göster"));
-    m_showFooterCheck = new QCheckBox(QStringLiteral("Alt bilgiyi göster"));
+    m_showTitleCheck = new QCheckBox(trKey(QStringLiteral("tm_show_title"), QStringLiteral("Show top title")));
+    m_showFooterCheck = new QCheckBox(trKey(QStringLiteral("tm_show_footer"), QStringLiteral("Show bottom footer")));
     m_titleTplEdit = new QLineEdit();
     m_footerTplEdit = new QLineEdit();
 
@@ -182,31 +221,31 @@ void ThemeManagerWindow::buildUi() {
     connect(m_titleTplEdit, &QLineEdit::textEdited, this, &ThemeManagerWindow::onVisualChanged);
     connect(m_footerTplEdit, &QLineEdit::textEdited, this, &ThemeManagerWindow::onVisualChanged);
 
-    frameForm->addRow(QStringLiteral("Çerçeve Stili:"), m_frameStyleCombo);
-    frameForm->addRow(QStringLiteral("Çerçeve Kalınlığı:"), m_borderWidthSpin);
+    frameForm->addRow(trKey(QStringLiteral("cfg_frame_style"), QStringLiteral("Frame Style:")), m_frameStyleCombo);
+    frameForm->addRow(trKey(QStringLiteral("tm_panel_border_w"), QStringLiteral("Border Width:")), m_borderWidthSpin);
     frameForm->addRow(QString(), m_cornerAccentCheck);
-    frameForm->addRow(QStringLiteral("Köşe Kalınlığı (px):"), m_cornerThicknessSpin);
-    frameForm->addRow(QStringLiteral("Köşe Uzunluğu (px):"), m_cornerLengthSpin);
-    frameForm->addRow(QStringLiteral("Taşma / Boyut Modu:"), m_overflowModeCombo);
-    frameForm->addRow(QStringLiteral("Köşe Yarıçapı:"), m_cornerRadiusSpin);
-    frameForm->addRow(QStringLiteral("İç Boşluk (px):"), m_paddingSpin);
-    frameForm->addRow(QStringLiteral("Arka Plan Opaklığı:"), m_bgOpacitySpin);
+    frameForm->addRow(trKey(QStringLiteral("tm_corner_thick"), QStringLiteral("Corner Thickness (px):")), m_cornerThicknessSpin);
+    frameForm->addRow(trKey(QStringLiteral("tm_corner_len"), QStringLiteral("Corner Length (px):")), m_cornerLengthSpin);
+    frameForm->addRow(trKey(QStringLiteral("tm_overflow_mode"), QStringLiteral("Overflow / Sizing Mode:")), m_overflowModeCombo);
+    frameForm->addRow(trKey(QStringLiteral("tm_panel_radius"), QStringLiteral("Corner Radius (px):")), m_cornerRadiusSpin);
+    frameForm->addRow(trKey(QStringLiteral("tm_padding"), QStringLiteral("Padding (px):")), m_paddingSpin);
+    frameForm->addRow(trKey(QStringLiteral("tm_bg_opacity"), QStringLiteral("Background Opacity:")), m_bgOpacitySpin);
     frameForm->addRow(QString(), m_showTitleCheck);
     frameForm->addRow(QString(), m_showFooterCheck);
-    frameForm->addRow(QStringLiteral("Başlık HTML Şablonu:"), m_titleTplEdit);
-    frameForm->addRow(QStringLiteral("Alt Bilgi HTML Şablonu:"), m_footerTplEdit);
+    frameForm->addRow(trKey(QStringLiteral("tm_title_tpl"), QStringLiteral("Title HTML Template:")), m_titleTplEdit);
+    frameForm->addRow(trKey(QStringLiteral("tm_footer_tpl"), QStringLiteral("Footer HTML Template:")), m_footerTplEdit);
     fcVBox->addWidget(frameGroup);
 
-    auto *chartGroup = new QGroupBox(QStringLiteral("Grafik, Bar ve Pasta Ayarları"));
+    auto *chartGroup = new QGroupBox(trKey(QStringLiteral("tm_group_charts"), QStringLiteral("Charts, Bars & Pies")));
     auto *chartForm = new QFormLayout(chartGroup);
     m_barStyleCombo = new QComboBox();
     m_barStyleCombo->addItems({QStringLiteral("line"), QStringLiteral("segmented"), QStringLiteral("ascii")});
     m_barHeightSpin = new QSpinBox(); m_barHeightSpin->setRange(2, 20);
     m_barSegmentsSpin = new QSpinBox(); m_barSegmentsSpin->setRange(4, 30);
     m_lineWidthSpin = new QDoubleSpinBox(); m_lineWidthSpin->setRange(0.5, 5.0); m_lineWidthSpin->setSingleStep(0.5);
-    m_fillAreaCheck = new QCheckBox(QStringLiteral("Çizgi grafiğinde alt alanı doldur"));
+    m_fillAreaCheck = new QCheckBox(trKey(QStringLiteral("tm_fill_area"), QStringLiteral("Fill area under line chart")));
     m_pieRatioSpin = new QDoubleSpinBox(); m_pieRatioSpin->setRange(0.0, 0.85); m_pieRatioSpin->setSingleStep(0.05);
-    m_showGridCheck = new QCheckBox(QStringLiteral("Grafik ızgarasını göster"));
+    m_showGridCheck = new QCheckBox(trKey(QStringLiteral("tm_show_grid"), QStringLiteral("Show chart grid")));
 
     connect(m_barStyleCombo, &QComboBox::currentTextChanged, this, &ThemeManagerWindow::onVisualChanged);
     connect(m_barHeightSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
@@ -216,33 +255,33 @@ void ThemeManagerWindow::buildUi() {
     connect(m_pieRatioSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
     connect(m_showGridCheck, &QCheckBox::toggled, this, &ThemeManagerWindow::onVisualChanged);
 
-    chartForm->addRow(QStringLiteral("Bar Stili:"), m_barStyleCombo);
-    chartForm->addRow(QStringLiteral("Bar Yüksekliği:"), m_barHeightSpin);
-    chartForm->addRow(QStringLiteral("Bar Segment Sayısı:"), m_barSegmentsSpin);
-    chartForm->addRow(QStringLiteral("Çizgi Kalınlığı:"), m_lineWidthSpin);
+    chartForm->addRow(trKey(QStringLiteral("tm_bar_style"), QStringLiteral("Bar Style:")), m_barStyleCombo);
+    chartForm->addRow(trKey(QStringLiteral("tm_bar_height"), QStringLiteral("Bar Height:")), m_barHeightSpin);
+    chartForm->addRow(trKey(QStringLiteral("tm_bar_segments"), QStringLiteral("Bar Segments:")), m_barSegmentsSpin);
+    chartForm->addRow(trKey(QStringLiteral("tm_line_width"), QStringLiteral("Line Width:")), m_lineWidthSpin);
     chartForm->addRow(QString(), m_fillAreaCheck);
-    chartForm->addRow(QStringLiteral("Pasta İç Oranı (0=Dolu):"), m_pieRatioSpin);
+    chartForm->addRow(trKey(QStringLiteral("tm_pie_ratio"), QStringLiteral("Pie Inner Ratio (0=Solid):")), m_pieRatioSpin);
     chartForm->addRow(QString(), m_showGridCheck);
     fcVBox->addWidget(chartGroup);
     fcVBox->addStretch();
     fcScroll->setWidget(fcContainer);
-    m_tabs->addTab(fcScroll, QStringLiteral("Çerçeve & Grafikler"));
+    m_tabs->addTab(fcScroll, trKey(QStringLiteral("tm_tab_frame"), QStringLiteral("Frame & Charts")));
 
-    // --- Tab 2.5: Panel / Island Styling (Lain / Aero ready) ---
+    // --- Tab 3: Panel / Island Styling (Lain / Aero ready) ---
     auto *panScroll = new QScrollArea(this);
     panScroll->setWidgetResizable(true);
     auto *panContainer = new QWidget();
     auto *panVBox = new QVBoxLayout(panContainer);
 
-    auto *panColorGroup = new QGroupBox(QStringLiteral("Parçalı Ada Panel Renkleri (Masaüstü Çerçevelerinden Bağımsız)"));
+    auto *panColorGroup = new QGroupBox(trKey(QStringLiteral("tm_group_panel_colors"), QStringLiteral("Split Floating Panel Colors (Independent of Desktop Frames)")));
     auto *panColorGrid = new QGridLayout(panColorGroup);
     const QList<QPair<QString, QString>> panelColorDefs = {
-        {QStringLiteral("panelBg"), QStringLiteral("Üst Arka Plan")},
-        {QStringLiteral("panelBgBottom"), QStringLiteral("Alt Arka Plan (Gradyan)")},
-        {QStringLiteral("panelHover"), QStringLiteral("Üzerine Gelme (Hover)")},
-        {QStringLiteral("panelActive"), QStringLiteral("Aktif Öğe")},
-        {QStringLiteral("panelBorderColor"), QStringLiteral("Panel Kenarlık Rengi")},
-        {QStringLiteral("panelSeparatorColor"), QStringLiteral("Ayırıcı Çizgi")}
+        {QStringLiteral("panelBg"),             trKey(QStringLiteral("col_panelBg"), QStringLiteral("Top Background"))},
+        {QStringLiteral("panelBgBottom"),       trKey(QStringLiteral("col_panelBgBottom"), QStringLiteral("Bottom Background (Gradient)"))},
+        {QStringLiteral("panelHover"),          trKey(QStringLiteral("col_panelHover"), QStringLiteral("Hover"))},
+        {QStringLiteral("panelActive"),         trKey(QStringLiteral("col_panelActive"), QStringLiteral("Active Item"))},
+        {QStringLiteral("panelBorderColor"),    trKey(QStringLiteral("col_panelBorderColor"), QStringLiteral("Panel Border Color"))},
+        {QStringLiteral("panelSeparatorColor"), trKey(QStringLiteral("col_panelSeparatorColor"), QStringLiteral("Separator Line"))}
     };
     for (int i = 0; i < panelColorDefs.size(); ++i) {
         const QString key = panelColorDefs[i].first;
@@ -254,7 +293,7 @@ void ThemeManagerWindow::buildUi() {
         btn->setMinimumWidth(100);
         connect(btn, &QPushButton::clicked, this, [this, key, btn]() {
             QColor cur(m_panelColorValues.value(key, QStringLiteral("#171321")));
-            QColor picked = QColorDialog::getColor(cur, this, QStringLiteral("Panel Rengi Seç: ") + key);
+            QColor picked = QColorDialog::getColor(cur, this, trKey(QStringLiteral("tm_pick_panel_color"), QStringLiteral("Pick Panel Color: ")) + key);
             if (picked.isValid()) {
                 m_panelColorValues[key] = picked.name();
                 setColorButton(btn, picked.name());
@@ -266,7 +305,7 @@ void ThemeManagerWindow::buildUi() {
     }
     panVBox->addWidget(panColorGroup);
 
-    auto *panShapeGroup = new QGroupBox(QStringLiteral("Panel Şekil & Cam/Aero Parlaklık"));
+    auto *panShapeGroup = new QGroupBox(trKey(QStringLiteral("tm_group_panel_shape"), QStringLiteral("Panel Shape & Glass / Aero Gloss")));
     auto *panForm = new QFormLayout(panShapeGroup);
     m_panelOpacitySpin = new QDoubleSpinBox(); m_panelOpacitySpin->setRange(0.0, 1.0); m_panelOpacitySpin->setSingleStep(0.05);
     m_panelBorderWidthSpin = new QSpinBox(); m_panelBorderWidthSpin->setRange(0, 4);
@@ -282,30 +321,199 @@ void ThemeManagerWindow::buildUi() {
     connect(m_panelPadXSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
     connect(m_panelPadYSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
 
-    panForm->addRow(QStringLiteral("Panel Opaklığı:"), m_panelOpacitySpin);
-    panForm->addRow(QStringLiteral("Kenarlık Kalınlığı (0 = Kenarlıksız):"), m_panelBorderWidthSpin);
-    panForm->addRow(QStringLiteral("Köşe Yumuşatma (px):"), m_panelRadiusSpin);
-    panForm->addRow(QStringLiteral("Cam / Aero Parlaklık (0 = Mat, 0.35 = Aero):"), m_panelGlossSpin);
-    panForm->addRow(QStringLiteral("Yatay İç Boşluk (px):"), m_panelPadXSpin);
-    panForm->addRow(QStringLiteral("Dikey İç Boşluk (px):"), m_panelPadYSpin);
+    panForm->addRow(trKey(QStringLiteral("tm_panel_opacity"), QStringLiteral("Panel Opacity:")), m_panelOpacitySpin);
+    panForm->addRow(trKey(QStringLiteral("tm_panel_border_w"), QStringLiteral("Border Width (0 = Borderless):")), m_panelBorderWidthSpin);
+    panForm->addRow(trKey(QStringLiteral("tm_panel_radius"), QStringLiteral("Corner Radius (px):")), m_panelRadiusSpin);
+    panForm->addRow(trKey(QStringLiteral("tm_panel_gloss"), QStringLiteral("Glass / Aero Gloss (0 = Matte, 0.35 = Aero):")), m_panelGlossSpin);
+    panForm->addRow(trKey(QStringLiteral("tm_panel_pad_x"), QStringLiteral("Horizontal Padding (px):")), m_panelPadXSpin);
+    panForm->addRow(trKey(QStringLiteral("tm_panel_pad_y"), QStringLiteral("Vertical Padding (px):")), m_panelPadYSpin);
     panVBox->addWidget(panShapeGroup);
     panVBox->addStretch();
     panScroll->setWidget(panContainer);
-    m_tabs->addTab(panScroll, QStringLiteral("Paneller & Aero"));
+    m_tabs->addTab(panScroll, trKey(QStringLiteral("tm_tab_panels"), QStringLiteral("Panels & Aero")));
 
-    // --- Tab 3: XML / HTML Source Editor ---
+    // --- Tab 4: Apps & Extras (Splashy Runner, Workspaces, 'wired' CLI) ---
+    auto *extScroll = new QScrollArea(this);
+    extScroll->setWidgetResizable(true);
+    auto *extContainer = new QWidget();
+    auto *extVBox = new QVBoxLayout(extContainer);
+
+    auto addExtraColorGrid = [&](QGroupBox *grp, const QList<QPair<QString, QString>> &defs, const QString &fallback) {
+        auto *grid = new QGridLayout(grp);
+        for (int i = 0; i < defs.size(); ++i) {
+            const QString key = defs[i].first;
+            const QString lbl = defs[i].second;
+            int row = i / 2;
+            int col = (i % 2) * 2;
+            grid->addWidget(new QLabel(lbl + QStringLiteral(":")), row, col);
+            auto *btn = new QPushButton();
+            btn->setMinimumWidth(100);
+            connect(btn, &QPushButton::clicked, this, [this, key, btn, fallback]() {
+                QColor cur(m_extraColorValues.value(key, fallback));
+                QColor picked = QColorDialog::getColor(cur, this, trKey(QStringLiteral("tm_pick_color"), QStringLiteral("Pick Color: ")) + key);
+                if (picked.isValid()) {
+                    m_extraColorValues[key] = picked.name();
+                    setColorButton(btn, picked.name());
+                    onVisualChanged();
+                }
+            });
+            m_extraColorButtons.insert(key, btn);
+            grid->addWidget(btn, row, col + 1);
+        }
+        return grid;
+    };
+
+    // 4a. Splashy Runner theme
+    auto *runGroup = new QGroupBox(trKey(QStringLiteral("tm_group_runner"), QStringLiteral("Splashy Runner (App.Splashy.Runner — Meta+Space)")));
+    auto *runVBox = new QVBoxLayout(runGroup);
+    auto *runColHolder = new QGroupBox(trKey(QStringLiteral("tm_group_colors"), QStringLiteral("Colors")));
+    addExtraColorGrid(runColHolder, {
+        {QStringLiteral("runnerBg"),          trKey(QStringLiteral("col_panelBg"), QStringLiteral("Top Background"))},
+        {QStringLiteral("runnerBgBottom"),    trKey(QStringLiteral("col_panelBgBottom"), QStringLiteral("Bottom Background (Gradient)"))},
+        {QStringLiteral("runnerBorderColor"), trKey(QStringLiteral("col_border"), QStringLiteral("Border"))},
+        {QStringLiteral("runnerAccent"),      trKey(QStringLiteral("col_accent"), QStringLiteral("Accent"))}
+    }, QStringLiteral("#231934"));
+    runVBox->addWidget(runColHolder);
+
+    auto *runForm = new QFormLayout();
+    m_runnerOpacitySpin = new QDoubleSpinBox(); m_runnerOpacitySpin->setRange(0.25, 1.0); m_runnerOpacitySpin->setSingleStep(0.05);
+    m_runnerRadiusSpin = new QSpinBox(); m_runnerRadiusSpin->setRange(0, 32);
+    m_runnerBorderWSpin = new QSpinBox(); m_runnerBorderWSpin->setRange(0, 6);
+    m_runnerPromptEdit = new QLineEdit();
+    connect(m_runnerOpacitySpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
+    connect(m_runnerRadiusSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
+    connect(m_runnerBorderWSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
+    connect(m_runnerPromptEdit, &QLineEdit::textEdited, this, &ThemeManagerWindow::onVisualChanged);
+    runForm->addRow(trKey(QStringLiteral("tm_runner_opacity"), QStringLiteral("Window Opacity:")), m_runnerOpacitySpin);
+    runForm->addRow(trKey(QStringLiteral("tm_panel_radius"), QStringLiteral("Corner Radius (px):")), m_runnerRadiusSpin);
+    runForm->addRow(trKey(QStringLiteral("tm_border_width"), QStringLiteral("Border Width (px):")), m_runnerBorderWSpin);
+    runForm->addRow(trKey(QStringLiteral("tm_runner_prompt"), QStringLiteral("Prompt Prefix:")), m_runnerPromptEdit);
+    auto *openRunnerCfgBtn = new QPushButton(trKey(QStringLiteral("tm_open_runner_settings"), QStringLiteral("Open Splashy Runner Settings (Shortcuts & Keywords)...")));
+    connect(openRunnerCfgBtn, &QPushButton::clicked, this, []() {
+        const QString bin = QDir::homePath() + QStringLiteral("/.local/bin/splashy-runner");
+        QProcess::startDetached(QFile::exists(bin) ? bin : QStringLiteral("splashy-runner"), {QStringLiteral("--settings")});
+    });
+    runForm->addRow(QString(), openRunnerCfgBtn);
+    runVBox->addLayout(runForm);
+    extVBox->addWidget(runGroup);
+
+    // 4b. Workspaces applet theme
+    auto *wsGroup = new QGroupBox(trKey(QStringLiteral("tm_group_workspaces"), QStringLiteral("Workspaces Applet (Panel.Splashy.Workspaces)")));
+    auto *wsVBox = new QVBoxLayout(wsGroup);
+    auto *wsColHolder = new QGroupBox(trKey(QStringLiteral("tm_group_colors"), QStringLiteral("Colors")));
+    addExtraColorGrid(wsColHolder, {
+        {QStringLiteral("wsActiveColor"),    trKey(QStringLiteral("col_ws_active"), QStringLiteral("Active Desktop"))},
+        {QStringLiteral("wsInactiveColor"),  trKey(QStringLiteral("col_ws_inactive"), QStringLiteral("Inactive Desktops"))},
+        {QStringLiteral("wsUnderlineColor"), trKey(QStringLiteral("col_ws_underline"), QStringLiteral("Active Underline"))}
+    }, QStringLiteral("#ffffff"));
+    wsVBox->addWidget(wsColHolder);
+
+    auto *wsForm = new QFormLayout();
+    m_wsShowBoxCheck = new QCheckBox(trKey(QStringLiteral("tm_ws_show_box"), QStringLiteral("Draw background box around active workspace")));
+    m_wsUnderlineWSpin = new QSpinBox(); m_wsUnderlineWSpin->setRange(4, 28);
+    connect(m_wsShowBoxCheck, &QCheckBox::toggled, this, &ThemeManagerWindow::onVisualChanged);
+    connect(m_wsUnderlineWSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
+    wsForm->addRow(QString(), m_wsShowBoxCheck);
+    wsForm->addRow(trKey(QStringLiteral("tm_ws_underline_w"), QStringLiteral("Active Underline Width (px):")), m_wsUnderlineWSpin);
+    wsVBox->addLayout(wsForm);
+    extVBox->addWidget(wsGroup);
+
+    // 4c. 'wired' terminal fetch colors
+    auto *wiredGroup = new QGroupBox(trKey(QStringLiteral("tm_group_wired"), QStringLiteral("'wired' Terminal Fetch Colors (~/.local/bin/wired)")));
+    addExtraColorGrid(wiredGroup, {
+        {QStringLiteral("wiredGradTop"), trKey(QStringLiteral("col_wired_top"), QStringLiteral("Logo Gradient Top"))},
+        {QStringLiteral("wiredGradMid"), trKey(QStringLiteral("col_wired_mid"), QStringLiteral("Logo Gradient Mid"))},
+        {QStringLiteral("wiredGradBot"), trKey(QStringLiteral("col_wired_bot"), QStringLiteral("Logo Gradient Bottom"))},
+        {QStringLiteral("wiredHaloHi"),  trKey(QStringLiteral("col_wired_halo_hi"), QStringLiteral("Aura Highlight"))},
+        {QStringLiteral("wiredHaloLo"),  trKey(QStringLiteral("col_wired_halo_lo"), QStringLiteral("Aura Shadow"))},
+        {QStringLiteral("wiredAccent"),  trKey(QStringLiteral("col_wired_accent"), QStringLiteral("Accent / URI Highlight"))}
+    }, QStringLiteral("#f88eb2"));
+    extVBox->addWidget(wiredGroup);
+
+    extVBox->addStretch();
+    extScroll->setWidget(extContainer);
+    m_tabs->addTab(extScroll, trKey(QStringLiteral("tm_tab_extras"), QStringLiteral("Runner & Extras")));
+
+    // --- Tab 4: XML / HTML Source Editor ---
     auto *xmlTab = new QWidget();
     auto *xmlLay = new QVBoxLayout(xmlTab);
-    auto *xmlHint = new QLabel(QStringLiteral("Tüm çerçeve, başlık, arka plan ve widget özel HTML/XML şablonlarını doğrudan buradan düzenleyebilirsin:"));
+    auto *xmlHint = new QLabel(trKey(QStringLiteral("tm_xml_hint"), QStringLiteral("Edit all frame, header, background, language, and per-widget HTML/XML templates directly here:")));
     xmlHint->setWordWrap(true);
     xmlLay->addWidget(xmlHint);
     m_xmlEditor = new QPlainTextEdit();
     m_xmlEditor->setFont(QFont(QStringLiteral("DejaVu Sans Mono"), 10));
     xmlLay->addWidget(m_xmlEditor, 1);
-    auto *parseBtn = new QPushButton(QStringLiteral("XML/HTML'i Önizlemeye Yansıt"));
+    auto *parseBtn = new QPushButton(trKey(QStringLiteral("tm_btn_parse_xml"), QStringLiteral("Apply XML/HTML to Preview")));
     connect(parseBtn, &QPushButton::clicked, this, &ThemeManagerWindow::onXmlTextApply);
     xmlLay->addWidget(parseBtn);
-    m_tabs->addTab(xmlTab, QStringLiteral("XML / HTML Kaynağı"));
+    m_tabs->addTab(xmlTab, trKey(QStringLiteral("tm_tab_xml"), QStringLiteral("XML / HTML Source")));
+
+    // --- Tab 5: Custom Terminal Commands (e.g. "wired") ---
+    auto *cmdTab = new QWidget();
+    auto *cmdLay = new QVBoxLayout(cmdTab);
+    auto *cmdHint = new QLabel(trKey(QStringLiteral("tm_cmd_hint"),
+        QStringLiteral("Create custom CLI commands installed to ~/.local/bin/ (e.g. 'wired' — a theme-colored fastfetch-style system banner). Safe marker prevents overwriting system binaries.")));
+    cmdHint->setWordWrap(true);
+    cmdLay->addWidget(cmdHint);
+
+    auto *cmdSplit = new QSplitter(Qt::Horizontal, cmdTab);
+
+    auto *leftPanel = new QWidget();
+    auto *leftLay = new QVBoxLayout(leftPanel);
+    leftLay->setContentsMargins(0, 0, 4, 0);
+    leftLay->addWidget(new QLabel(trKey(QStringLiteral("tm_cmd_list_lbl"), QStringLiteral("Commands"))));
+    m_cmdList = new QListWidget();
+    m_cmdList->setMinimumWidth(160);
+    for (const auto &c : m_commands) m_cmdList->addItem(c.name);
+    connect(m_cmdList, &QListWidget::currentRowChanged, this, &ThemeManagerWindow::onCommandSelected);
+    leftLay->addWidget(m_cmdList, 1);
+
+    auto *listBtns = new QHBoxLayout();
+    auto *addCmdBtn = new QPushButton(trKey(QStringLiteral("tm_cmd_add"), QStringLiteral("New Command")));
+    auto *delCmdBtn = new QPushButton(trKey(QStringLiteral("tm_cmd_del"), QStringLiteral("Delete")));
+    connect(addCmdBtn, &QPushButton::clicked, this, &ThemeManagerWindow::onAddCommand);
+    connect(delCmdBtn, &QPushButton::clicked, this, &ThemeManagerWindow::onDeleteCommand);
+    listBtns->addWidget(addCmdBtn);
+    listBtns->addWidget(delCmdBtn);
+    leftLay->addLayout(listBtns);
+
+    auto *wiredBtn = new QPushButton(trKey(QStringLiteral("tm_cmd_wired_preset"), QStringLiteral("Reset 'wired' Preset")));
+    connect(wiredBtn, &QPushButton::clicked, this, &ThemeManagerWindow::onResetWiredPreset);
+    leftLay->addWidget(wiredBtn);
+    cmdSplit->addWidget(leftPanel);
+
+    auto *rightPanel = new QWidget();
+    auto *rightLay = new QVBoxLayout(rightPanel);
+    rightLay->setContentsMargins(4, 0, 0, 0);
+    auto *cmdForm = new QFormLayout();
+    m_cmdNameEdit = new QLineEdit();
+    m_cmdDescEdit = new QLineEdit();
+    cmdForm->addRow(trKey(QStringLiteral("tm_cmd_name"), QStringLiteral("Command Name:")), m_cmdNameEdit);
+    cmdForm->addRow(trKey(QStringLiteral("tm_cmd_desc"), QStringLiteral("Description:")), m_cmdDescEdit);
+    rightLay->addLayout(cmdForm);
+
+    rightLay->addWidget(new QLabel(trKey(QStringLiteral("tm_cmd_script"), QStringLiteral("Script Content (bash / python3):"))));
+    m_cmdScriptEdit = new QPlainTextEdit();
+    m_cmdScriptEdit->setFont(QFont(QStringLiteral("DejaVu Sans Mono"), 9));
+    rightLay->addWidget(m_cmdScriptEdit, 1);
+
+    auto *cmdActRow = new QHBoxLayout();
+    auto *testCmdBtn = new QPushButton(trKey(QStringLiteral("tm_cmd_test"), QStringLiteral("Test in Terminal")));
+    auto *saveCmdBtn = new QPushButton(trKey(QStringLiteral("tm_cmd_save"), QStringLiteral("Save & Install Commands (~/.local/bin)")));
+    connect(testCmdBtn, &QPushButton::clicked, this, &ThemeManagerWindow::onTestCommand);
+    connect(saveCmdBtn, &QPushButton::clicked, this, &ThemeManagerWindow::onSaveCommands);
+    cmdActRow->addWidget(testCmdBtn);
+    cmdActRow->addWidget(saveCmdBtn, 1);
+    rightLay->addLayout(cmdActRow);
+    cmdSplit->addWidget(rightPanel);
+    cmdSplit->setStretchFactor(1, 3);
+
+    cmdLay->addWidget(cmdSplit, 1);
+    m_tabs->addTab(cmdTab, trKey(QStringLiteral("tm_tab_commands"), QStringLiteral("Terminal Commands")));
+
+    if (!m_commands.isEmpty()) {
+        m_cmdList->setCurrentRow(0);
+    }
 
     rootLay->addWidget(m_tabs, 1);
 
@@ -327,10 +535,10 @@ void ThemeManagerWindow::buildUi() {
 
     // Bottom action bar
     auto *botRow = new QHBoxLayout();
-    m_statusLabel = new QLabel(QStringLiteral("Aktif dosya: ") + SplashyThemeEngine::defaultThemePath());
+    m_statusLabel = new QLabel(trKey(QStringLiteral("tm_status_active"), QStringLiteral("Active file: ")) + SplashyThemeEngine::defaultThemePath());
     botRow->addWidget(m_statusLabel, 1);
 
-    auto *applyBtn = new QPushButton(QStringLiteral("Tüm Widget'lara Uygula ve Kaydet"), this);
+    auto *applyBtn = new QPushButton(trKey(QStringLiteral("tm_btn_apply"), QStringLiteral("Apply to All Widgets & Save")), this);
     applyBtn->setMinimumHeight(34);
     connect(applyBtn, &QPushButton::clicked, this, &ThemeManagerWindow::onApplyClicked);
     botRow->addWidget(applyBtn);
@@ -349,6 +557,11 @@ void ThemeManagerWindow::setColorButton(QPushButton *btn, const QString &hex) {
 void ThemeManagerWindow::syncUiFromEngine() {
     m_updatingUi = true;
     m_themeNameEdit->setText(m_engine.themeName());
+
+    if (m_langCombo) {
+        const int langIdx = m_langCombo->findData(m_engine.language());
+        m_langCombo->setCurrentIndex(langIdx >= 0 ? langIdx : 0);
+    }
 
     auto setC = [&](const QString &k, const QColor &c) {
         m_colorValues[k] = c.name();
@@ -417,6 +630,32 @@ void ThemeManagerWindow::syncUiFromEngine() {
     m_panelPadXSpin->setValue(m_engine.panelPaddingX());
     m_panelPadYSpin->setValue(m_engine.panelPaddingY());
 
+    auto setEC = [&](const QString &k, const QColor &c) {
+        m_extraColorValues[k] = c.name();
+        if (m_extraColorButtons.contains(k)) setColorButton(m_extraColorButtons[k], c.name());
+    };
+    setEC(QStringLiteral("runnerBg"), m_engine.runnerBg());
+    setEC(QStringLiteral("runnerBgBottom"), m_engine.runnerBgBottom());
+    setEC(QStringLiteral("runnerBorderColor"), m_engine.runnerBorderColor());
+    setEC(QStringLiteral("runnerAccent"), m_engine.runnerAccent());
+    m_runnerOpacitySpin->setValue(m_engine.runnerOpacity());
+    m_runnerRadiusSpin->setValue(m_engine.runnerCornerRadius());
+    m_runnerBorderWSpin->setValue(m_engine.runnerBorderWidth());
+    m_runnerPromptEdit->setText(m_engine.runnerPrompt());
+
+    setEC(QStringLiteral("wsActiveColor"), m_engine.wsActiveColor());
+    setEC(QStringLiteral("wsInactiveColor"), m_engine.wsInactiveColor());
+    setEC(QStringLiteral("wsUnderlineColor"), m_engine.wsUnderlineColor());
+    m_wsShowBoxCheck->setChecked(m_engine.wsShowBox());
+    m_wsUnderlineWSpin->setValue(m_engine.wsUnderlineWidth());
+
+    setEC(QStringLiteral("wiredGradTop"), m_engine.wiredGradTop());
+    setEC(QStringLiteral("wiredGradMid"), m_engine.wiredGradMid());
+    setEC(QStringLiteral("wiredGradBot"), m_engine.wiredGradBot());
+    setEC(QStringLiteral("wiredHaloHi"), m_engine.wiredHaloHi());
+    setEC(QStringLiteral("wiredHaloLo"), m_engine.wiredHaloLo());
+    setEC(QStringLiteral("wiredAccent"), m_engine.wiredAccent());
+
     m_xmlEditor->setPlainText(m_engine.rawXml());
     m_updatingUi = false;
 }
@@ -433,10 +672,15 @@ QString ThemeManagerWindow::generateXmlFromVisuals() const {
         }
     }
 
+    const QString langCode = (m_langCombo && !m_langCombo->currentData().toString().isEmpty())
+        ? m_langCombo->currentData().toString()
+        : QStringLiteral("auto");
+
     QString xml;
     QTextStream out(&xml);
     out << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-    out << "<splashy-theme name=\"" << m_themeNameEdit->text().toHtmlEscaped() << "\" id=\"custom\" version=\"1\">\n";
+    out << "<splashy-theme name=\"" << m_themeNameEdit->text().toHtmlEscaped()
+        << "\" id=\"custom\" version=\"1\" language=\"" << langCode.toHtmlEscaped() << "\">\n";
     out << "  <palette>\n";
     for (auto it = m_colorValues.cbegin(); it != m_colorValues.cend(); ++it) {
         out << "    <color key=\"" << it.key() << "\">" << it.value() << "</color>\n";
@@ -483,6 +727,25 @@ QString ThemeManagerWindow::generateXmlFromVisuals() const {
         << "\" paddingX=\"" << m_panelPadXSpin->value()
         << "\" paddingY=\"" << m_panelPadYSpin->value()
         << "\" separatorColor=\"" << m_panelColorValues.value(QStringLiteral("panelSeparatorColor"), QStringLiteral("#372f44")) << "\"/>\n";
+    out << "  <runner background=\"" << m_extraColorValues.value(QStringLiteral("runnerBg"), QStringLiteral("#231934"))
+        << "\" backgroundBottom=\"" << m_extraColorValues.value(QStringLiteral("runnerBgBottom"), QStringLiteral("#150f22"))
+        << "\" borderColor=\"" << m_extraColorValues.value(QStringLiteral("runnerBorderColor"), QStringLiteral("#857b96"))
+        << "\" accent=\"" << m_extraColorValues.value(QStringLiteral("runnerAccent"), QStringLiteral("#dad2e7"))
+        << "\" backgroundOpacity=\"" << QString::number(m_runnerOpacitySpin->value(), 'f', 2)
+        << "\" cornerRadius=\"" << m_runnerRadiusSpin->value()
+        << "\" borderWidth=\"" << m_runnerBorderWSpin->value()
+        << "\" prompt=\"" << m_runnerPromptEdit->text().toHtmlEscaped() << "\"/>\n";
+    out << "  <workspaces activeColor=\"" << m_extraColorValues.value(QStringLiteral("wsActiveColor"), QStringLiteral("#ffffff"))
+        << "\" inactiveColor=\"" << m_extraColorValues.value(QStringLiteral("wsInactiveColor"), QStringLiteral("#8a829c"))
+        << "\" underlineColor=\"" << m_extraColorValues.value(QStringLiteral("wsUnderlineColor"), QStringLiteral("#ffffff"))
+        << "\" showBox=\"" << (m_wsShowBoxCheck->isChecked() ? "true" : "false")
+        << "\" underlineWidth=\"" << m_wsUnderlineWSpin->value() << "\"/>\n";
+    out << "  <wired gradTop=\"" << m_extraColorValues.value(QStringLiteral("wiredGradTop"), QStringLiteral("#f88eb2"))
+        << "\" gradMid=\"" << m_extraColorValues.value(QStringLiteral("wiredGradMid"), QStringLiteral("#dc6ca2"))
+        << "\" gradBot=\"" << m_extraColorValues.value(QStringLiteral("wiredGradBot"), QStringLiteral("#a672ee"))
+        << "\" haloHi=\"" << m_extraColorValues.value(QStringLiteral("wiredHaloHi"), QStringLiteral("#924e7c"))
+        << "\" haloLo=\"" << m_extraColorValues.value(QStringLiteral("wiredHaloLo"), QStringLiteral("#56345c"))
+        << "\" accent=\"" << m_extraColorValues.value(QStringLiteral("wiredAccent"), QStringLiteral("#7ee0f6")) << "\"/>\n";
     if (!widgetsSection.trimmed().isEmpty()) {
         out << "  " << widgetsSection.trimmed() << "\n";
     }
@@ -500,12 +763,19 @@ void ThemeManagerWindow::onVisualChanged() {
 
 void ThemeManagerWindow::onXmlTextApply() {
     const QString xml = m_xmlEditor->toPlainText();
+    const QString prevLang = m_engine.resolvedLanguage();
     if (!m_engine.loadXmlString(xml)) {
-        QMessageBox::warning(this, QStringLiteral("XML/HTML Hatası"), QStringLiteral("XML/HTML sözdizimi geçersiz. Lütfen etiketleri kontrol et."));
+        QMessageBox::warning(this,
+            trKey(QStringLiteral("tm_err_xml_title"), QStringLiteral("XML/HTML Error")),
+            trKey(QStringLiteral("tm_err_xml_body"), QStringLiteral("Invalid XML/HTML syntax. Please check your tags.")));
         return;
     }
-    syncUiFromEngine();
-    updatePreview();
+    if (m_engine.resolvedLanguage() != prevLang) {
+        rebuildLocalizedUi();
+    } else {
+        syncUiFromEngine();
+        updatePreview();
+    }
 }
 
 void ThemeManagerWindow::updatePreview() {
@@ -542,40 +812,236 @@ void ThemeManagerWindow::onPresetChanged(int idx) {
 }
 
 void ThemeManagerWindow::onImportXml() {
-    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("XML/HTML Tema Yükle"), QDir::homePath(),
-        QStringLiteral("Splashy Tema (*.xml *.html);;Tüm Dosyalar (*)"));
+    const QString path = QFileDialog::getOpenFileName(this,
+        trKey(QStringLiteral("tm_dlg_import"), QStringLiteral("Import XML/HTML Theme")),
+        QDir::homePath(),
+        trKey(QStringLiteral("cfg_theme_filter"), QStringLiteral("Splashy Theme (*.xml *.html)")) + QStringLiteral(";;") +
+        trKey(QStringLiteral("common_all_files"), QStringLiteral("All Files (*)")));
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return;
     const QString xml = QString::fromUtf8(f.readAll());
     if (!m_engine.loadXmlString(xml)) {
-        QMessageBox::warning(this, QStringLiteral("Geçersiz Dosya"), QStringLiteral("Seçilen XML/HTML dosyası ayrıştırılamadı."));
+        QMessageBox::warning(this,
+            trKey(QStringLiteral("tm_err_invalid_title"), QStringLiteral("Invalid File")),
+            trKey(QStringLiteral("tm_err_invalid_body"), QStringLiteral("Could not parse the selected XML/HTML file.")));
         return;
     }
-    syncUiFromEngine();
-    updatePreview();
+    rebuildLocalizedUi();
 }
 
 void ThemeManagerWindow::onExportXml() {
-    const QString path = QFileDialog::getSaveFileName(this, QStringLiteral("XML/HTML Tema Dışa Aktar"),
+    const QString path = QFileDialog::getSaveFileName(this,
+        trKey(QStringLiteral("tm_dlg_export"), QStringLiteral("Export XML/HTML Theme")),
         QDir::homePath() + QStringLiteral("/splashy-theme.xml"),
-        QStringLiteral("Splashy XML (*.xml);;HTML Şablon (*.html)"));
+        QStringLiteral("Splashy XML (*.xml);;HTML Template (*.html)"));
     if (path.isEmpty()) return;
     QFile f(path);
     if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
         f.write(m_xmlEditor->toPlainText().toUtf8());
-        m_statusLabel->setText(QStringLiteral("Dışa aktarıldı: ") + path);
+        m_statusLabel->setText(trKey(QStringLiteral("tm_status_exported"), QStringLiteral("Exported: ")) + path);
     }
 }
 
 void ThemeManagerWindow::onApplyClicked() {
     const QString xml = m_tabs->currentIndex() == 3 ? m_xmlEditor->toPlainText() : generateXmlFromVisuals();
     if (!m_engine.saveXmlToDefault(xml)) {
-        QMessageBox::warning(this, QStringLiteral("Kayıt Hatası"), QStringLiteral("Tema XML/HTML geçersiz veya kaydedilemedi."));
+        QMessageBox::warning(this,
+            trKey(QStringLiteral("tm_err_save_title"), QStringLiteral("Save Error")),
+            trKey(QStringLiteral("tm_err_save_body"), QStringLiteral("Theme XML/HTML is invalid or could not be saved.")));
         return;
     }
     m_engine.syncSystemTheme();
     syncUiFromEngine();
     updatePreview();
-    m_statusLabel->setText(QStringLiteral("Kaydedildi, widget'lara yayınlandı ve sistem teması + ikonlar senkronize edildi!"));
+    m_statusLabel->setText(trKey(QStringLiteral("tm_status_saved"), QStringLiteral("Saved, broadcast to widgets, and synced system theme + icons!")));
+}
+
+QString ThemeManagerWindow::defaultWiredScript() {
+    const QStringList candidates = {
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/splashy/scripts/wired"),
+        QDir::currentPath() + QStringLiteral("/shared/scripts/wired")
+    };
+    for (const QString &p : candidates) {
+        QFile f(p);
+        if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            return QString::fromUtf8(f.readAll());
+        }
+    }
+    return QStringLiteral(
+        "#!/usr/bin/env bash\n"
+        "# splashy-managed-cmd\n"
+        "echo \"wired :: $(whoami)@$(hostname) :: $(uname -r)\"\n"
+    );
+}
+
+void ThemeManagerWindow::loadCommands() {
+    m_commands.clear();
+    const QString cfgPath = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/splashy/commands.json");
+    QFile f(cfgPath);
+    if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+        for (const QJsonValue &v : doc.array()) {
+            const QJsonObject o = v.toObject();
+            TerminalCommandDef d;
+            d.name = o.value(QStringLiteral("name")).toString().trimmed();
+            d.description = o.value(QStringLiteral("description")).toString();
+            d.script = o.value(QStringLiteral("script")).toString();
+            if (!d.name.isEmpty()) m_commands.append(d);
+        }
+    }
+    if (m_commands.isEmpty()) {
+        m_commands.append({
+            QStringLiteral("wired"),
+            QStringLiteral("Serial Experiments Lain / Splashy theme-colored fastfetch banner"),
+            defaultWiredScript()
+        });
+    }
+}
+
+void ThemeManagerWindow::syncCommandEditorFromRow(int row) {
+    if (m_currentCmdRow >= 0 && m_currentCmdRow < m_commands.size() && m_cmdNameEdit && m_cmdScriptEdit) {
+        m_commands[m_currentCmdRow].name = m_cmdNameEdit->text().trimmed();
+        m_commands[m_currentCmdRow].description = m_cmdDescEdit->text().trimmed();
+        m_commands[m_currentCmdRow].script = m_cmdScriptEdit->toPlainText();
+        if (m_cmdList && m_cmdList->item(m_currentCmdRow)) {
+            m_cmdList->item(m_currentCmdRow)->setText(m_commands[m_currentCmdRow].name);
+        }
+    }
+    m_currentCmdRow = row;
+    if (row >= 0 && row < m_commands.size() && m_cmdNameEdit) {
+        m_cmdNameEdit->setText(m_commands[row].name);
+        m_cmdDescEdit->setText(m_commands[row].description);
+        m_cmdScriptEdit->setPlainText(m_commands[row].script);
+    }
+}
+
+void ThemeManagerWindow::onCommandSelected(int row) {
+    syncCommandEditorFromRow(row);
+}
+
+void ThemeManagerWindow::onAddCommand() {
+    syncCommandEditorFromRow(m_currentCmdRow);
+    TerminalCommandDef d;
+    d.name = QStringLiteral("mycmd") + QString::number(m_commands.size() + 1);
+    d.description = QStringLiteral("Custom Splashy terminal command");
+    d.script = QStringLiteral("#!/usr/bin/env bash\n# splashy-managed-cmd\necho \"Hello from Wired!\"\n");
+    m_commands.append(d);
+    m_cmdList->addItem(d.name);
+    m_cmdList->setCurrentRow(m_commands.size() - 1);
+}
+
+void ThemeManagerWindow::onDeleteCommand() {
+    const int row = m_cmdList->currentRow();
+    if (row < 0 || row >= m_commands.size()) return;
+    const QString name = m_commands[row].name;
+    // Remove ~/.local/bin/<name> ONLY if marked splashy-managed-cmd
+    const QString binPath = QDir::homePath() + QStringLiteral("/.local/bin/") + name;
+    QFile f(binPath);
+    if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QString head = QString::fromUtf8(f.read(512));
+        f.close();
+        if (head.contains(QStringLiteral("splashy-managed-cmd"))) {
+            QFile::remove(binPath);
+        }
+    }
+    m_commands.removeAt(row);
+    m_currentCmdRow = -1;
+    delete m_cmdList->takeItem(row);
+    if (!m_commands.isEmpty()) m_cmdList->setCurrentRow(qMin(row, m_commands.size() - 1));
+    saveCommandsToDisk();
+}
+
+void ThemeManagerWindow::onResetWiredPreset() {
+    syncCommandEditorFromRow(m_currentCmdRow);
+    int idx = -1;
+    for (int i = 0; i < m_commands.size(); ++i) {
+        if (m_commands[i].name == QStringLiteral("wired")) { idx = i; break; }
+    }
+    TerminalCommandDef wired{
+        QStringLiteral("wired"),
+        QStringLiteral("Serial Experiments Lain / Splashy theme-colored fastfetch banner"),
+        defaultWiredScript()
+    };
+    if (idx >= 0) {
+        m_commands[idx] = wired;
+        m_currentCmdRow = -1;
+        m_cmdList->setCurrentRow(idx);
+    } else {
+        m_commands.prepend(wired);
+        m_currentCmdRow = -1;
+        m_cmdList->insertItem(0, wired.name);
+        m_cmdList->setCurrentRow(0);
+    }
+}
+
+void ThemeManagerWindow::saveCommandsToDisk() {
+    syncCommandEditorFromRow(m_currentCmdRow);
+
+    const QString cfgDir = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/splashy");
+    const QString binDir = QDir::homePath() + QStringLiteral("/.local/bin");
+    QDir().mkpath(cfgDir);
+    QDir().mkpath(binDir);
+
+    static const QRegularExpression safeName(QStringLiteral("^[a-zA-Z0-9._-]+$"));
+    QJsonArray arr;
+    for (const auto &c : m_commands) {
+        if (!safeName.match(c.name).hasMatch()) continue;
+        QJsonObject o;
+        o[QStringLiteral("name")] = c.name;
+        o[QStringLiteral("description")] = c.description;
+        o[QStringLiteral("script")] = c.script;
+        arr.append(o);
+
+        const QString target = binDir + QStringLiteral("/") + c.name;
+        // Refuse to overwrite non-splashy binaries
+        if (QFile::exists(target)) {
+            QFile chk(target);
+            if (chk.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                const QString head = QString::fromUtf8(chk.read(512));
+                if (!head.contains(QStringLiteral("splashy-managed-cmd"))) continue;
+            }
+        }
+        QString script = c.script;
+        if (!script.contains(QStringLiteral("splashy-managed-cmd"))) {
+            const int nl = script.indexOf('\n');
+            if (script.startsWith(QStringLiteral("#!")) && nl > 0) {
+                script.insert(nl + 1, QStringLiteral("# splashy-managed-cmd\n"));
+            } else {
+                script.prepend(QStringLiteral("#!/usr/bin/env bash\n# splashy-managed-cmd\n"));
+            }
+        }
+        QSaveFile sf(target);
+        if (sf.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            sf.write(script.toUtf8());
+            sf.commit();
+            QFile::setPermissions(target,
+                QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner |
+                QFileDevice::ReadGroup | QFileDevice::ExeGroup |
+                QFileDevice::ReadOther | QFileDevice::ExeOther);
+        }
+    }
+
+    QSaveFile cf(cfgDir + QStringLiteral("/commands.json"));
+    if (cf.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        cf.write(QJsonDocument(arr).toJson(QJsonDocument::Indented));
+        cf.commit();
+    }
+}
+
+void ThemeManagerWindow::onSaveCommands() {
+    saveCommandsToDisk();
+    m_statusLabel->setText(trKey(QStringLiteral("tm_cmd_saved_status"), QStringLiteral("Custom terminal commands installed to ~/.local/bin/!")));
+}
+
+void ThemeManagerWindow::onTestCommand() {
+    saveCommandsToDisk();
+    if (m_currentCmdRow < 0 || m_currentCmdRow >= m_commands.size()) return;
+    const QString target = QDir::homePath() + QStringLiteral("/.local/bin/") + m_commands[m_currentCmdRow].name;
+    QString term = QStringLiteral("alacritty");
+    for (const QString &cand : {QStringLiteral("alacritty"), QStringLiteral("konsole"), QStringLiteral("kitty"), QStringLiteral("xterm")}) {
+        if (!QStandardPaths::findExecutable(cand).isEmpty()) { term = cand; break; }
+    }
+    QProcess::startDetached(term, {QStringLiteral("-e"), QStringLiteral("bash"), QStringLiteral("-ic"),
+                                   QStringLiteral("'") + target + QStringLiteral("'; echo ''; read -n 1 -s -r -p 'Press any key...'")});
 }

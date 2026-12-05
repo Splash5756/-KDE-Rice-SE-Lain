@@ -3,12 +3,12 @@ import org.kde.plasma.configuration
 
 ConfigModel {
     ConfigCategory {
-        name: "Not Ayarları"
+        name: Qt.locale().name.startsWith("tr") ? "Not Ayarları" : "Notes Settings"
         icon: "knotes"
         source: "configGeneral.qml"
     }
     ConfigCategory {
-        name: "Tema & Performans"
+        name: Qt.locale().name.startsWith("tr") ? "Tema & Performans" : "Theme & Performance"
         icon: "preferences-desktop-theme"
         source: "configTheme.qml"
     }

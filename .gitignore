@@ -9,6 +9,8 @@ build/
 # Subproject build caches
 core/obj/
 apps/App.Splashy.ThemeManager/obj/
+apps/App.Splashy.Runner/obj/
+plugins/*/obj/
 wallpapers/KDEAnimatedGifWP/plugin/build/
 wallpapers/KDEAnimatedGifWP/tests/build/
 wallpapers/KDEAnimatedGifWP/package/contents/ui/backend/

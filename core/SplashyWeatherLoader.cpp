@@ -1,4 +1,5 @@
 #include "SplashyWeatherLoader.h"
+#include "SplashyThemeEngine.h"
 #include "../include/splashy_weather_api.h"
 
 #include <QDir>
@@ -121,30 +122,36 @@ void SplashyWeatherLoader::refresh() {
 
     const QString soPath = m_pluginPath.isEmpty() ? defaultPluginPath() : m_pluginPath;
     const QByteArray locBytes = m_location.toUtf8();
-    const QByteArray langBytes = m_language.toUtf8();
+    const QString resolvedLang = SplashyThemeEngine::resolveLanguageCode(
+        m_language.isEmpty() ? SplashyThemeEngine::activeLanguageCode() : m_language);
+    const QByteArray langBytes = resolvedLang.toUtf8();
     const QByteArray extraBytes = m_extraArg.toUtf8();
     const double lat = m_latitude;
     const double lon = m_longitude;
     const bool useCoords = m_useCoordinates;
     const bool useFahr = m_useFahrenheit;
+    const QString errLoadPrefix = SplashyThemeEngine::translate(QStringLiteral("weather_err_load"), QStringLiteral("Failed to load WeatherAPI.so: "));
+    const QString errSymbols = SplashyThemeEngine::translate(QStringLiteral("weather_err_symbols"), QStringLiteral("Invalid WeatherAPI.so (missing required C symbols)"));
+    const QString errAbiPrefix = SplashyThemeEngine::translate(QStringLiteral("weather_err_abi"), QStringLiteral("Incompatible WeatherAPI ABI version: "));
+    const QString errFetch = SplashyThemeEngine::translate(QStringLiteral("weather_err_fetch"), QStringLiteral("Failed to fetch weather"));
 
-    QThread *worker = QThread::create([this, soPath, locBytes, langBytes, extraBytes, lat, lon, useCoords, useFahr]() {
+    QThread *worker = QThread::create([this, soPath, locBytes, langBytes, extraBytes, lat, lon, useCoords, useFahr, errLoadPrefix, errSymbols, errAbiPrefix, errFetch]() {
         SplashyWeatherResult res{};
         QString err;
         QString prov;
 
         void *handle = dlopen(soPath.toLocal8Bit().constData(), RTLD_NOW);
         if (!handle) {
-            err = QStringLiteral("WeatherAPI.so yüklenemedi: ") + QString::fromLocal8Bit(dlerror());
+            err = errLoadPrefix + QString::fromLocal8Bit(dlerror());
         } else {
             auto verFn = reinterpret_cast<SplashyWeatherApiVersionFn>(dlsym(handle, "splashy_weather_api_version"));
             auto nameFn = reinterpret_cast<SplashyWeatherProviderNameFn>(dlsym(handle, "splashy_weather_provider_name"));
             auto fetchFn = reinterpret_cast<SplashyWeatherFetchFn>(dlsym(handle, "splashy_weather_fetch"));
 
             if (!verFn || !fetchFn) {
-                err = QStringLiteral("Geçersiz WeatherAPI.so (gerekli C sembolleri eksik)");
+                err = errSymbols;
             } else if (verFn() != SPLASHY_WEATHER_API_VERSION) {
-                err = QStringLiteral("Uyumsuz WeatherAPI ABI sürümü: ") + QString::number(verFn());
+                err = errAbiPrefix + QString::number(verFn());
             } else {
                 if (nameFn) {
                     const char *pn = nameFn();
@@ -162,7 +169,7 @@ void SplashyWeatherLoader::refresh() {
                 fetchFn(&req, &res);
                 if (!res.ok) {
                     err = QString::fromUtf8(res.error_msg);
-                    if (err.isEmpty()) err = QStringLiteral("Hava durumu alınamadı");
+                    if (err.isEmpty()) err = errFetch;
                 }
             }
             dlclose(handle);

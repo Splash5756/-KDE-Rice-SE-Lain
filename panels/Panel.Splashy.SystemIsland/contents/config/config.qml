@@ -3,7 +3,7 @@ import org.kde.plasma.configuration
 
 ConfigModel {
     ConfigCategory {
-        name: "Sistem Adası"
+        name: Qt.locale().name.startsWith("tr") ? "Sistem Adası" : "System Island"
         icon: "preferences-system"
         source: "configGeneral.qml"
     }

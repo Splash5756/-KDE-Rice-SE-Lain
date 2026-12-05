@@ -126,10 +126,10 @@ int32_t splashy_weather_fetch(const SplashyWeatherRequest *req, SplashyWeatherRe
     out->humidity = -1;
     out->weather_code = -1;
 
-    const bool isTr = (!req->language || std::strncmp(req->language, "tr", 2) == 0);
+    const bool isTr = (req->language && std::strncmp(req->language, "tr", 2) == 0);
     double lat = req->latitude;
     double lon = req->longitude;
-    std::string resolvedName = (req->location && req->location[0]) ? std::string(req->location) : "Konum";
+    std::string resolvedName = (req->location && req->location[0]) ? std::string(req->location) : (isTr ? "Konum" : "Location");
 
     // 1. Geocode city name if not using explicit coordinates
     if (!req->use_coordinates && req->location && req->location[0] != '\0') {
@@ -139,14 +139,14 @@ int32_t splashy_weather_fetch(const SplashyWeatherRequest *req, SplashyWeatherRe
             std::string(isTr ? "tr" : "en") + "&name=" + urlEncode(req->location);
 
         if (!httpGet(geoUrl, geoBody, geoErr)) {
-            copyStr(out->error_msg, sizeof(out->error_msg), "Konum çözümlenemedi: " + geoErr);
+            copyStr(out->error_msg, sizeof(out->error_msg), (isTr ? "Konum çözümlenemedi: " : "Location lookup failed: ") + geoErr);
             return 0;
         }
         size_t resPos = geoBody.find("\"results\"");
         if (resPos == std::string::npos ||
             !extractNumber(geoBody, "latitude", lat, resPos) ||
             !extractNumber(geoBody, "longitude", lon, resPos)) {
-            copyStr(out->error_msg, sizeof(out->error_msg), "Şehir bulunamadı");
+            copyStr(out->error_msg, sizeof(out->error_msg), isTr ? "Şehir bulunamadı" : "City not found");
             return 0;
         }
         std::string cityName;
@@ -167,19 +167,19 @@ int32_t splashy_weather_fetch(const SplashyWeatherRequest *req, SplashyWeatherRe
 
     std::string body, err;
     if (!httpGet(urlBuf, body, err)) {
-        copyStr(out->error_msg, sizeof(out->error_msg), "Hava durumu alınamadı: " + err);
+        copyStr(out->error_msg, sizeof(out->error_msg), (isTr ? "Hava durumu alınamadı: " : "Failed to fetch weather: ") + err);
         return 0;
     }
 
     size_t curPos = body.find("\"current\"");
     if (curPos == std::string::npos) {
-        copyStr(out->error_msg, sizeof(out->error_msg), "Geçersiz API yanıtı");
+        copyStr(out->error_msg, sizeof(out->error_msg), isTr ? "Geçersiz API yanıtı" : "Invalid API response");
         return 0;
     }
 
     double temp = 0.0, feels = 0.0, hum = -1.0, wind = 0.0, wcode = -1.0;
     if (!extractNumber(body, "temperature_2m", temp, curPos)) {
-        copyStr(out->error_msg, sizeof(out->error_msg), "Sıcaklık alanı eksik");
+        copyStr(out->error_msg, sizeof(out->error_msg), isTr ? "Sıcaklık alanı eksik" : "Missing temperature field");
         return 0;
     }
     extractNumber(body, "apparent_temperature", feels, curPos);

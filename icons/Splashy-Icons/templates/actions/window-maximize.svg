@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<rect x="5" y="5" width="14" height="14" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="5" y1="8.5" x2="19" y2="8.5" stroke="{{iconAccent}}" stroke-width="1.5"/>
+</svg>

@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+# splashy-managed-cmd
+# Wired — Serial Experiments Lain / Splashy Suite vibrant theme-aware system fetch
+import colorsys, os, platform, re, shutil, socket, subprocess, xml.etree.ElementTree as ET
+
+R = "\033[0m"
+B = "\033[1m"
+D = "\033[2m"
+
+def hex_to_rgb(h):
+    h = (h or "#e87ea1").lstrip("#")
+    if len(h) != 6:
+        return (232, 126, 161)
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+def rgb_fg(rgb):
+    return f"\033[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m"
+
+def rgb_bg(rgb):
+    return f"\033[48;2;{rgb[0]};{rgb[1]};{rgb[2]}m"
+
+def hex_fg(h):
+    return rgb_fg(hex_to_rgb(h))
+
+def hex_bg(h):
+    return rgb_bg(hex_to_rgb(h))
+
+def lerp_rgb(c1, c2, t):
+    t = max(0.0, min(1.0, t))
+    return (
+        int(c1[0] + (c2[0] - c1[0]) * t),
+        int(c1[1] + (c2[1] - c1[1]) * t),
+        int(c1[2] + (c2[2] - c1[2]) * t),
+    )
+
+# Load active Splashy theme palette
+cols = {
+    "text": "#ede6f7",
+    "textSecondary": "#c4b5d9",
+    "muted": "#8e7fa6",
+    "accent": "#e87ea1",
+    "border": "#6d5980",
+    "borderStrong": "#b59ec9",
+}
+ramp = ["#372f44", "#594169", "#8c5383", "#c46b95", "#e87ea1", "#d4a5ff", "#8be9fd"]
+theme_name = "Wired Lain"
+wired_cfg = {}
+cfg_path = os.path.expanduser("~/.config/splashy/theme.xml")
+if os.path.exists(cfg_path):
+    try:
+        root = ET.parse(cfg_path).getroot()
+        if root.tag != "splashy-theme":
+            sub = root.find("splashy-theme")
+            if sub is not None:
+                root = sub
+        theme_name = root.attrib.get("name", theme_name)
+        pal = root.find("palette")
+        if pal is not None:
+            for c in pal.findall("color"):
+                k = c.attrib.get("key", "").strip()
+                if k and c.text:
+                    cols[k] = c.text.strip()
+            rm = pal.find("ramp")
+            if rm is not None and rm.text:
+                parts = [p.strip() for p in rm.text.split(",") if p.strip()]
+                if parts:
+                    ramp = parts
+        wel = root.find("wired")
+        if wel is not None:
+            wired_cfg = dict(wel.attrib)
+    except Exception:
+        pass
+
+# Choose a rich, vibrant multi-tone palette tuned to the active theme
+tl = theme_name.lower()
+if "crt" in tl or "green" in tl or "matrix" in tl:
+    GRAD_TOP    = (110, 255, 175)  # Neon mint
+    GRAD_MID    = (55,  225, 130)  # Phosphor green
+    GRAD_BOT    = (30,  165, 145)  # Cyber teal
+    HALO_HI     = (45,  145, 95)
+    HALO_LO     = (24,  88,  60)
+    C_ROSE      = rgb_fg((110, 255, 175))
+    C_MAG       = rgb_fg((80,  235, 195))
+    C_VIO       = rgb_fg((150, 255, 125))
+    C_CYAN      = rgb_fg((95,  240, 235))
+    C_GOLD      = rgb_fg((210, 250, 115))
+    C_PEACH     = rgb_fg((140, 230, 165))
+    SWATCHES    = ["#18583c", "#2d915f", "#37e182", "#6effaf", "#5ef0eb", "#96ff7d", "#d2fa73"]
+elif "amber" in tl or "gold" in tl or "orange" in tl:
+    GRAD_TOP    = (255, 214, 112)  # Warm gold
+    GRAD_MID    = (255, 162, 76)   # CRT amber
+    GRAD_BOT    = (235, 98,  84)   # Sunset coral
+    HALO_HI     = (168, 95,  48)
+    HALO_LO     = (102, 54,  30)
+    C_ROSE      = rgb_fg((255, 140, 105))
+    C_MAG       = rgb_fg((255, 178, 92))
+    C_VIO       = rgb_fg((255, 214, 112))
+    C_CYAN      = rgb_fg((245, 232, 165))
+    C_GOLD      = rgb_fg((255, 196, 75))
+    C_PEACH     = rgb_fg((240, 118, 95))
+    SWATCHES    = ["#66361e", "#a85f30", "#eb6254", "#ffa24c", "#ffd670", "#f5e8a5", "#ff8c69"]
+elif "aero" in tl or "glass" in tl or "blue" in tl or "cyan" in tl:
+    GRAD_TOP    = (145, 235, 255)  # Ice cyan
+    GRAD_MID    = (88,  185, 255)  # Aero sky
+    GRAD_BOT    = (132, 136, 255)  # Periwinkle
+    HALO_HI     = (64,  118, 178)
+    HALO_LO     = (40,  72,  122)
+    C_ROSE      = rgb_fg((145, 235, 255))
+    C_MAG       = rgb_fg((132, 156, 255))
+    C_VIO       = rgb_fg((175, 160, 255))
+    C_CYAN      = rgb_fg((100, 245, 235))
+    C_GOLD      = rgb_fg((165, 220, 255))
+    C_PEACH     = rgb_fg((110, 200, 255))
+    SWATCHES    = ["#28487a", "#4076b2", "#58b9ff", "#91ebff", "#64f5eb", "#8488ff", "#afa0ff"]
+elif "mono" in tl:
+    GRAD_TOP    = (248, 248, 252)
+    GRAD_MID    = (196, 200, 212)
+    GRAD_BOT    = (142, 146, 162)
+    HALO_HI     = (108, 112, 126)
+    HALO_LO     = (72,  75,  86)
+    C_ROSE      = rgb_fg((245, 245, 250))
+    C_MAG       = rgb_fg((212, 216, 226))
+    C_VIO       = rgb_fg((186, 190, 204))
+    C_CYAN      = rgb_fg((228, 232, 242))
+    C_GOLD      = rgb_fg((200, 204, 216))
+    C_PEACH     = rgb_fg((172, 176, 190))
+    SWATCHES    = ["#3a3d46", "#585c68", "#7a8090", "#a0a6b8", "#c4c8d4", "#e0e4ee", "#f8f8fc"]
+else:
+    # Default Serial Experiments Lain / Copland Wired palette (Rose-Pink -> Orchid -> Cyber Violet)
+    GRAD_TOP    = (248, 142, 178)  # Bright Lain Navi rose-pink
+    GRAD_MID    = (220, 108, 162)  # Copland orchid-rose
+    GRAD_BOT    = (166, 114, 238)  # Wired neon violet
+    HALO_HI     = (146, 78,  124)  # Halftone magenta shadow
+    HALO_LO     = (86,  52,  92)   # Deep plum aura
+    C_ROSE      = rgb_fg((244, 134, 172))
+    C_MAG       = rgb_fg((214, 124, 238))
+    C_VIO       = rgb_fg((172, 144, 252))
+    C_CYAN      = rgb_fg((126, 224, 246))
+    C_GOLD      = rgb_fg((248, 206, 134))
+    C_PEACH     = rgb_fg((246, 158, 142))
+    SWATCHES    = ["#56345c", "#924e7c", "#dc6ca2", "#f88eb2", "#d67cee", "#ac90fc", "#7ee0f6"]
+
+# Apply custom <wired .../> overrides from theme.xml / App.Splashy.ThemeManager
+if wired_cfg:
+    if wired_cfg.get("gradTop"): GRAD_TOP = hex_to_rgb(wired_cfg["gradTop"])
+    if wired_cfg.get("gradMid"): GRAD_MID = hex_to_rgb(wired_cfg["gradMid"])
+    if wired_cfg.get("gradBot"): GRAD_BOT = hex_to_rgb(wired_cfg["gradBot"])
+    if wired_cfg.get("haloHi"):  HALO_HI  = hex_to_rgb(wired_cfg["haloHi"])
+    if wired_cfg.get("haloLo"):  HALO_LO  = hex_to_rgb(wired_cfg["haloLo"])
+    if wired_cfg.get("accent"):  C_CYAN   = hex_fg(wired_cfg["accent"])
+    C_ROSE  = rgb_fg(GRAD_TOP)
+    C_MAG   = rgb_fg(GRAD_MID)
+    C_VIO   = rgb_fg(GRAD_BOT)
+    C_PEACH = rgb_fg(lerp_rgb(GRAD_TOP, GRAD_MID, 0.45))
+    C_GOLD  = rgb_fg(lerp_rgb(GRAD_TOP, (255, 240, 180), 0.35))
+    SWATCHES = [
+        wired_cfg.get("haloLo",  "#56345c"),
+        wired_cfg.get("haloHi",  "#924e7c"),
+        wired_cfg.get("gradMid", "#dc6ca2"),
+        wired_cfg.get("gradTop", "#f88eb2"),
+        wired_cfg.get("gradBot", "#a672ee"),
+        wired_cfg.get("accent",  "#7ee0f6"),
+        cols.get("text", "#ede6f7"),
+    ]
+
+C_TXT = hex_fg(cols.get("text", "#ede6f7"))
+C_SEC = hex_fg(cols.get("textSecondary", "#c4b5d9"))
+C_MUT = hex_fg(cols.get("muted", "#8e7fa6"))
+C_BRD = hex_fg(cols.get("border", "#6d5980"))
+C_ACC = C_ROSE
+
+def read_first(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except Exception:
+        return default
+
+def mini_bar(pct, width=10):
+    pct = max(0.0, min(100.0, pct))
+    filled = int(round(pct / 100.0 * width))
+    bar_rgb = lerp_rgb(GRAD_TOP, GRAD_BOT, pct / 100.0)
+    return f"{C_BRD}[{rgb_fg(bar_rgb)}{'█' * filled}{C_BRD}{'░' * (width - filled)}]{R}"
+
+# System info
+user = os.environ.get("USER", "lain")
+host = socket.gethostname()
+os_name = platform.system()
+for line in read_first("/etc/os-release").splitlines():
+    if line.startswith("PRETTY_NAME="):
+        os_name = line.split("=", 1)[1].strip().strip('"')
+        break
+kernel = platform.release()
+up_s = int(float(read_first("/proc/uptime", "0").split()[0]))
+up_h, up_m = divmod(up_s // 60, 60)
+up_d, up_h = divmod(up_h, 24)
+uptime = (f"{up_d}d " if up_d else "") + f"{up_h}h {up_m}m"
+
+cpu = platform.processor() or "Unknown"
+for line in read_first("/proc/cpuinfo").splitlines():
+    if line.lower().startswith("model name"):
+        cpu = re.sub(r"\s+", " ", line.split(":", 1)[1].strip())
+        cpu = re.sub(r"\(R\)|\(TM\)|CPU\s+", "", cpu).strip()
+        break
+cores = os.cpu_count() or 1
+
+mem_tot = mem_avail = 0
+for line in read_first("/proc/meminfo").splitlines():
+    if line.startswith("MemTotal:"):
+        mem_tot = int(line.split()[1])
+    elif line.startswith("MemAvailable:"):
+        mem_avail = int(line.split()[1])
+if mem_tot:
+    mem_used = mem_tot - mem_avail
+    mem_pct = mem_used * 100.0 / mem_tot
+    ram = f"{mem_used/1048576:.2f} / {mem_tot/1048576:.2f} GiB  {mini_bar(mem_pct, 8)} {C_SEC}{mem_pct:.0f}%{R}"
+else:
+    ram = "N/A"
+
+disk = shutil.disk_usage("/")
+disk_pct = disk.used * 100.0 / disk.total if disk.total else 0.0
+disk_str = f"{disk.used/1073741824:.1f} / {disk.total/1073741824:.1f} GiB  {mini_bar(disk_pct, 8)} {C_SEC}{disk_pct:.0f}%{R}"
+shell = os.path.basename(os.environ.get("SHELL", "bash"))
+de = os.environ.get("XDG_CURRENT_DESKTOP", "KDE Plasma")
+session = os.environ.get("XDG_SESSION_TYPE", "").capitalize()
+de_str = f"{de} ({session}) · {shell}" if session else f"{de} · {shell}"
+
+gpu = ""
+try:
+    out = subprocess.check_output(["lspci"], text=True, stderr=subprocess.DEVNULL)
+    gpus = [l.split(": ", 1)[1] for l in out.splitlines() if "VGA" in l or "3D controller" in l]
+    if gpus:
+        gpu = re.sub(r"\s*\(rev [^)]+\)", "", gpus[-1])
+        if len(gpu) > 46:
+            gpu = gpu[:45] + "…"
+except Exception:
+    pass
+
+raw_art = [
+    "               :@@:               ",
+    "          ..::::##::::..          ",
+    "       .:::::########:::::.       ",
+    "     :#@@##@@@@@@@@@@@@##@@#:     ",
+    "  .#@@#::#@@###@@@@###@@#::#@@#.  ",
+    " #@@::::#@@##@@@@@@@@##@@#::::@@# ",
+    "#@# .:::@@@#@@@@@@@@@@#@@@:::. #@#",
+    ":@@..:::@@@#@@@@@@@@@@#@@@:::..@@:",
+    " :@@#:::#@@##@@@@@@@@##@@#:::#@@: ",
+    "  .:#@@##:@@@@######@@@@:##@@#:.  ",
+    " #@@  .#@#:##@@#::#@@##:#@#.  @@# ",
+    "  .     .::::@@#.:#@@::::.     .  ",
+    "           ..@@: .:@@..           ",
+    "      .@#    @@:  :@@    #@.      ",
+    "      .@@:..:@@.  .@@:..:@@.      ",
+    "       .#@@@@#:    :#@@@@#.       ",
+]
+
+def row_gradient(y, total):
+    t = y / max(1, total - 1)
+    if t < 0.5:
+        return lerp_rgb(GRAD_TOP, GRAD_MID, t * 2.0)
+    return lerp_rgb(GRAD_MID, GRAD_BOT, (t - 0.5) * 2.0)
+
+def colorize_row(row, y, total):
+    base = row_gradient(y, total)
+    c_core = rgb_fg(base) + B
+    c_edge = rgb_fg(lerp_rgb(base, HALO_HI, 0.35))
+    c_mid  = rgb_fg(lerp_rgb(HALO_HI, base, 0.25))
+    c_aura = rgb_fg(HALO_LO)
+    cmap = {"@": c_core, "#": c_edge, ":": c_mid, ".": c_aura}
+    out, cur = [], ""
+    for ch in row:
+        c = cmap.get(ch, "")
+        if c != cur:
+            out.append(R if not c else (R + c))
+            cur = c
+        out.append(ch)
+    if cur:
+        out.append(R)
+    return "  " + "".join(out)
+
+art = [colorize_row(r, i, len(raw_art)) for i, r in enumerate(raw_art)]
+
+swatch_dots = " ".join(f"{hex_fg(c)}██{R}" for c in SWATCHES)
+rule = f"{rgb_fg(GRAD_TOP)}╭{'─' * 14}{rgb_fg(GRAD_MID)}{'─' * 14}{rgb_fg(GRAD_BOT)}{'─' * 14}╮{R}"
+foot = f"{rgb_fg(GRAD_BOT)}╰{'─' * 14}{rgb_fg(GRAD_MID)}{'─' * 14}{rgb_fg(GRAD_TOP)}{'─' * 14}╯{R}"
+
+def kv(icon, col, label, val):
+    return f" {col}{icon} {B}{label:<6}{R} {C_BRD}│{R} {C_TXT}{val}{R}"
+
+info = [
+    f" {C_ROSE}{B}◈ {user}{C_MUT}@{C_VIO}{B}{host}{R}   {C_BRD}[{C_MAG}WIRED{C_BRD}//{C_CYAN}NAVI{C_BRD}]{R}",
+    rule,
+    kv("◆", C_ROSE,  "OS",     os_name),
+    kv("▸", C_MAG,   "Kernel", kernel),
+    kv("◷", C_VIO,   "Uptime", uptime),
+    kv("◈", C_CYAN,  "DE/SH",  de_str),
+    kv("▣", C_GOLD,  "CPU",    f"{cpu} {C_SEC}({cores}T){R}"),
+    kv("◧", C_PEACH, "GPU",    gpu or "Integrated"),
+    kv("◉", C_ROSE,  "RAM",    ram),
+    kv("▤", C_CYAN,  "Disk /", disk_str),
+    kv("✦", C_MAG,   "Theme",  f"{C_ACC}{B}{theme_name}{R}"),
+    kv("◇", C_VIO,   "Node",   f"{C_CYAN}wired://{C_ROSE}{user}{C_MUT}@{C_VIO}{host}{R}"),
+    foot,
+    "",
+    f"   {swatch_dots}",
+]
+
+print()
+for i in range(max(len(art), len(info))):
+    left = art[i] if i < len(art) else (" " * 36)
+    right = info[i] if i < len(info) else ""
+    print(f"{left}   {right}")
+print()

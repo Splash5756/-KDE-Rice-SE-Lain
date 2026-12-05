@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
+import org.kde.taskmanager as TaskManager
 import "splashy"
 
 PlasmoidItem {
@@ -32,9 +33,50 @@ PlasmoidItem {
         widgetVisible: root.visible
     }
 
+    TaskManager.VirtualDesktopInfo {
+        id: vdInfo
+    }
+
+    TaskManager.TasksModel {
+        id: desktopTasks
+        filterByVirtualDesktop: true
+        virtualDesktop: vdInfo.currentDesktop
+        filterByActivity: true
+        groupMode: TaskManager.TasksModel.GroupDisabled
+        onCountChanged: root.windowRev++
+        onDataChanged: root.windowRev++
+        onModelReset: root.windowRev++
+    }
+
+    property int windowRev: 0
+
+    // True whenever any non-minimized application window is visible on the current virtual desktop.
+    readonly property bool hasVisibleAppWindow: {
+        const _r = root.windowRev
+        if (_r < 0) return false
+        for (let i = 0; i < desktopTasks.count; ++i) {
+            const idx = desktopTasks.index(i, 0)
+            if (Boolean(desktopTasks.data(idx, TaskManager.AbstractTasksModel.IsWindow))
+                && !Boolean(desktopTasks.data(idx, TaskManager.AbstractTasksModel.IsMinimized))
+                && !Boolean(desktopTasks.data(idx, TaskManager.AbstractTasksModel.SkipTaskbar))) {
+                return true
+            }
+        }
+        return false
+    }
+
+    // Only focus desktop QuickRun when no visible app window blocks keyboard focus (or desktop already has focus).
+    readonly property bool desktopCanTakeTyping: {
+        if (!lifecycle.active || !root.visible) return false
+        if (root.Window.window && root.Window.window.active) return true
+        return !root.hasVisibleAppWindow
+    }
+
     SplashyQuickRun {
         id: runner
         terminalCommand: cfg.terminalCommand
+        widgetFocusable: root.desktopCanTakeTyping
+        onFocusRequested: root.focusCounter = root.focusCounter + 1
     }
 
     readonly property string promptLabel: {
@@ -45,7 +87,11 @@ PlasmoidItem {
     Connections {
         target: Plasmoid
         function onActivated() {
-            root.focusCounter = root.focusCounter + 1
+            if (root.desktopCanTakeTyping) {
+                root.focusCounter = root.focusCounter + 1
+            } else {
+                runner.openRunnerApp(false)
+            }
         }
     }
 
@@ -64,6 +110,7 @@ PlasmoidItem {
         Connections {
             target: root
             function onFocusCounterChanged() {
+                if (root.Window.window) root.Window.window.requestActivate()
                 cmdInput.forceActiveFocus()
             }
         }
@@ -97,12 +144,20 @@ PlasmoidItem {
             theme: lifecycle.theme
             widgetId: root.widgetId
             defaultTitle: "wired::exec"
-            defaultFooter: root.inputFocused ? "enter :: çalıştır" : "tıkla / kısayol"
+            defaultFooter: root.inputFocused ? (lifecycle.theme.tr.qr_footer_focused || "enter :: execute") : (lifecycle.theme.tr.qr_footer_idle || "click / shortcut")
             titleOverride: cfg.titleOverride
             footerOverride: cfg.footerOverride
             frameStyleOverride: cfg.frameStyleOverride
             overflowModeOverride: cfg.overflowModeOverride
             cornerRadiusOverride: cfg.cornerRadiusOverride
+            borderWidthOverride: cfg.borderWidthOverride
+            paddingOverride: cfg.paddingOverride
+            cornerLengthOverride: cfg.cornerLengthOverride
+            cornerThicknessOverride: cfg.cornerThicknessOverride
+            insetXOverride: cfg.insetXOverride
+            insetYOverride: cfg.insetYOverride
+            offsetXOverride: cfg.offsetXOverride
+            offsetYOverride: cfg.offsetYOverride
             focusedHighlight: root.inputFocused
 
             ColumnLayout {
@@ -168,7 +223,7 @@ PlasmoidItem {
                         Text {
                             anchors.fill: parent
                             visible: cmdInput.text.length === 0 && !cmdInput.activeFocus
-                            text: root.statusToast.length > 0 ? root.statusToast : "komut veya uygulama..."
+                            text: root.statusToast.length > 0 ? root.statusToast : (lifecycle.theme.tr.qr_placeholder || "command or application...")
                             color: root.statusToast.length > 0
                                 ? lifecycle.theme.textSecondary
                                 : lifecycle.theme.withAlpha(lifecycle.theme.muted, 0.55)

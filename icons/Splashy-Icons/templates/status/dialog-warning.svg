@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<polygon points="12,3.5 21,19.5 3,19.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="12" y1="9.5" x2="12" y2="14.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <circle cx="12" cy="17.2" r="0.9" fill="{{iconAccent}}"/>
+</svg>

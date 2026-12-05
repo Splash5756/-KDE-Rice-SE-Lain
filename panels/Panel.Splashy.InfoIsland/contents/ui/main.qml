@@ -28,7 +28,7 @@ PlasmoidItem {
         pollRateMs: 1800000
         pluginPath: cfg.weatherPluginPath
         location: cfg.weatherLocation
-        language: cfg.weatherLanguage
+        language: (!cfg.weatherLanguage || cfg.weatherLanguage === "auto") ? splashyTheme.resolvedLanguage : cfg.weatherLanguage
     }
 
     SplashyNotesStore {
@@ -246,7 +246,7 @@ PlasmoidItem {
                                 Text {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: Qt.formatDate(new Date(root.calYear, root.calMonth, 1), "MMMM yyyy")
+                                    text: Qt.locale(splashyTheme.resolvedLanguage === "tr" ? "tr_TR" : "en_US").toString(new Date(root.calYear, root.calMonth, 1), "MMMM yyyy")
                                     color: splashyTheme.text
                                     font.family: splashyTheme.monoFont
                                     font.pixelSize: splashyTheme.baseFontSize + 1
@@ -255,7 +255,7 @@ PlasmoidItem {
                                 Rectangle {
                                     implicitWidth: tdLbl.implicitWidth + 10; implicitHeight: 22; radius: 6
                                     color: tdMa.containsMouse ? splashyTheme.panelActive : splashyTheme.withAlpha(splashyTheme.panelActive, 0.45)
-                                    Text { id: tdLbl; anchors.centerIn: parent; text: "Bugün"; color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: 9 }
+                                    Text { id: tdLbl; anchors.centerIn: parent; text: splashyTheme.tr.common_today || "Today"; color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: 9 }
                                     MouseArea {
                                         id: tdMa; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor
                                         onClicked: mouse => {
@@ -292,7 +292,7 @@ PlasmoidItem {
                                 rowSpacing: 3
 
                                 Repeater {
-                                    model: ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa"]
+                                    model: (splashyTheme.tr.info_weekdays || "Mo,Tu,We,Th,Fr,Sa,Su").split(",")
                                     Text {
                                         required property string modelData
                                         Layout.fillWidth: true
@@ -373,7 +373,7 @@ PlasmoidItem {
                                         Text {
                                             anchors.fill: parent
                                             visible: calNoteInput.text.length === 0
-                                            text: infoPopup.selectedDateFormatted() + " için not ekle..."
+                                            text: (splashyTheme.tr.info_add_note_placeholder || "Add note for {date}...").replace("{date}", infoPopup.selectedDateFormatted())
                                             color: splashyTheme.muted
                                             font: calNoteInput.font
                                             elide: Text.ElideRight
@@ -428,7 +428,7 @@ PlasmoidItem {
                                     Layout.fillWidth: true
                                     spacing: 1
                                     Text {
-                                        text: weather.ok ? weather.condition : "Hava durumu yok"
+                                        text: weather.ok ? weather.condition : (splashyTheme.tr.info_no_weather || "Weather unavailable")
                                         color: splashyTheme.text
                                         font.family: splashyTheme.monoFont
                                         font.pixelSize: splashyTheme.baseFontSize + 1
@@ -438,7 +438,7 @@ PlasmoidItem {
                                     }
                                     Text {
                                         visible: weather.ok
-                                        text: weather.resolvedLocation + " · " + Math.round(weather.windSpeed) + " km/s · %" + weather.humidity
+                                        text: weather.resolvedLocation + " · " + Math.round(weather.windSpeed) + " " + (splashyTheme.tr.info_wind_kmh || "km/h") + " · " + weather.humidity + "%"
                                         color: splashyTheme.muted
                                         font.family: splashyTheme.monoFont
                                         font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
@@ -465,13 +465,13 @@ PlasmoidItem {
                                 Layout.fillWidth: true
                                 spacing: 8
                                 Text {
-                                    text: "Hissedilen " + Math.round(weather.feelsLike) + "°"
+                                    text: (splashyTheme.tr.info_feels_like || "Feels like") + " " + Math.round(weather.feelsLike) + "°"
                                     color: splashyTheme.textSecondary
                                     font.family: splashyTheme.monoFont
                                     font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
                                 }
                                 Text {
-                                    text: "Min " + Math.round(weather.tempMin) + "° / Maks " + Math.round(weather.tempMax) + "°"
+                                    text: (splashyTheme.tr.info_min || "Min") + " " + Math.round(weather.tempMin) + "° / " + (splashyTheme.tr.info_max || "Max") + " " + Math.round(weather.tempMax) + "°"
                                     color: splashyTheme.accent
                                     font.family: splashyTheme.monoFont
                                     font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
@@ -511,7 +511,7 @@ PlasmoidItem {
                             spacing: 6
                             Kirigami.Icon { source: "notifications"; Layout.preferredWidth: 16; Layout.preferredHeight: 16 }
                             Text {
-                                text: "Bildirimler"
+                                text: splashyTheme.tr.info_notifications || "Notifications"
                                 color: splashyTheme.text
                                 font.family: splashyTheme.monoFont
                                 font.pixelSize: splashyTheme.baseFontSize + 1
@@ -532,7 +532,7 @@ PlasmoidItem {
                                 implicitHeight: 22
                                 radius: 6
                                 color: clrMa.containsMouse ? splashyTheme.panelHover : "transparent"
-                                Text { id: clrLbl; anchors.centerIn: parent; text: "Temizle"; color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1) }
+                                Text { id: clrLbl; anchors.centerIn: parent; text: splashyTheme.tr.common_clear || "Clear"; color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1) }
                                 MouseArea {
                                     id: clrMa; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor
                                     onClicked: mouse => {
@@ -564,7 +564,7 @@ PlasmoidItem {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text {
-                                            text: model.summary || model.applicationName || "Bildirim"
+                                            text: model.summary || model.applicationName || (splashyTheme.tr.info_notification_fallback || "Notification")
                                             color: splashyTheme.text
                                             font.family: splashyTheme.monoFont
                                             font.pixelSize: splashyTheme.baseFontSize
@@ -611,7 +611,7 @@ PlasmoidItem {
                                 }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Bildirim yok"
+                                    text: splashyTheme.tr.info_no_notifications || "No notifications"
                                     color: splashyTheme.muted
                                     font.family: splashyTheme.monoFont
                                     font.pixelSize: splashyTheme.baseFontSize

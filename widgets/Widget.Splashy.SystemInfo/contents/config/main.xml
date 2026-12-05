@@ -7,6 +7,7 @@
     <entry name="displayMode" type="String"><default>Bar</default></entry>
     <entry name="showBars" type="Bool"><default>true</default></entry>
     <entry name="hiddenMetrics" type="String"><default></default></entry>
+    <entry name="metricModes" type="String"><default></default></entry>
     <entry name="columns" type="Int"><default>2</default></entry>
     <entry name="showSystem" type="Bool"><default>true</default></entry>
     <entry name="showCpu" type="Bool"><default>true</default></entry>
@@ -32,5 +33,13 @@
     <entry name="frameStyleOverride" type="String"><default></default></entry>
     <entry name="overflowModeOverride" type="String"><default></default></entry>
     <entry name="cornerRadiusOverride" type="Int"><default>-1</default></entry>
+    <entry name="borderWidthOverride" type="Int"><default>-1</default></entry>
+    <entry name="paddingOverride" type="Int"><default>-1</default></entry>
+    <entry name="cornerLengthOverride" type="Int"><default>-1</default></entry>
+    <entry name="cornerThicknessOverride" type="Int"><default>-1</default></entry>
+    <entry name="insetXOverride" type="Int"><default>0</default></entry>
+    <entry name="insetYOverride" type="Int"><default>0</default></entry>
+    <entry name="offsetXOverride" type="Int"><default>0</default></entry>
+    <entry name="offsetYOverride" type="Int"><default>0</default></entry>
   </group>
 </kcfg>

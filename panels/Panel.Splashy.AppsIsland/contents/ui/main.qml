@@ -93,36 +93,36 @@ PlasmoidItem {
 
             PlasmaExtras.MenuItem {
                 visible: compactRep.menuIsWindow || compactRep.menuIsGroupParent
-                text: "Öne Getir / Odakla"
+                text: splashyTheme.tr.apps_menu_activate || "Bring to Front / Focus"
                 icon: "window-restore"
                 onClicked: tasksModel.requestActivate(compactRep.resolveActionIndex(compactRep.menuTaskIndex))
             }
             PlasmaExtras.MenuItem {
                 visible: compactRep.menuIsWindow || compactRep.menuIsGroupParent
-                text: compactRep.menuIsMinimized ? "Geri Yükle" : "Küçült"
+                text: compactRep.menuIsMinimized ? (splashyTheme.tr.apps_menu_restore || "Restore") : (splashyTheme.tr.apps_menu_minimize || "Minimize")
                 icon: "window-minimize"
                 onClicked: tasksModel.requestToggleMinimized(compactRep.resolveActionIndex(compactRep.menuTaskIndex))
             }
             PlasmaExtras.MenuItem {
                 visible: compactRep.menuIsWindow || compactRep.menuIsGroupParent
-                text: compactRep.menuIsMaximized ? "Normal Boyut" : "Ekranı Kapla"
+                text: compactRep.menuIsMaximized ? (splashyTheme.tr.apps_menu_unmaximize || "Restore Size") : (splashyTheme.tr.apps_menu_maximize || "Maximize")
                 icon: "window-maximize"
                 onClicked: tasksModel.requestToggleMaximized(compactRep.resolveActionIndex(compactRep.menuTaskIndex))
             }
             PlasmaExtras.MenuItem {
                 visible: compactRep.menuIsWindow || compactRep.menuIsGroupParent
-                text: compactRep.menuIsKeepAbove ? "Üstte Tutmayı Kaldır" : "Her Zaman Üstte"
+                text: compactRep.menuIsKeepAbove ? (splashyTheme.tr.apps_menu_unkeep_above || "Unpin from Top") : (splashyTheme.tr.apps_menu_keep_above || "Keep Above Others")
                 icon: "window-pin"
                 onClicked: tasksModel.requestToggleKeepAbove(compactRep.resolveActionIndex(compactRep.menuTaskIndex))
             }
             PlasmaExtras.MenuItem {
-                text: "Yeni Pencere Aç"
+                text: splashyTheme.tr.apps_menu_new_window || "Open New Window"
                 icon: "window-new"
                 onClicked: tasksModel.requestNewInstance(tasksModel.index(compactRep.menuTaskIndex, 0))
             }
             PlasmaExtras.MenuItem { separator: true }
             PlasmaExtras.MenuItem {
-                text: compactRep.menuIsLauncher ? "Sabitlemeyi Kaldır" : "Panele Sabitle"
+                text: compactRep.menuIsLauncher ? (splashyTheme.tr.apps_menu_unpin || "Unpin from Panel") : (splashyTheme.tr.apps_menu_pin || "Pin to Panel")
                 icon: compactRep.menuIsLauncher ? "window-unpin" : "pin"
                 onClicked: {
                     const idx = tasksModel.index(compactRep.menuTaskIndex, 0)
@@ -134,7 +134,7 @@ PlasmoidItem {
             }
             PlasmaExtras.MenuItem {
                 visible: compactRep.menuIsWindow || compactRep.menuIsGroupParent
-                text: compactRep.menuIsGroupParent ? "Tüm Pencereleri Kapat" : "Pencereyi Kapat"
+                text: compactRep.menuIsGroupParent ? (splashyTheme.tr.apps_menu_close_all || "Close All Windows") : (splashyTheme.tr.apps_menu_close || "Close Window")
                 icon: "window-close"
                 onClicked: tasksModel.requestClose(tasksModel.index(compactRep.menuTaskIndex, 0))
             }
@@ -318,14 +318,14 @@ PlasmoidItem {
         implicitWidth: 520
         implicitHeight: 490
 
-        property string selectedCat: "Tümü"
+        property string selectedCat: "all"
         property var filteredApps: sysCtrl.filterApps(searchBox.text, selectedCat)
         property var menuApp: null
 
         PlasmaExtras.Menu {
             id: appMenu
             PlasmaExtras.MenuItem {
-                text: "Çalıştır"
+                text: splashyTheme.tr.apps_menu_run || "Launch"
                 icon: "system-run"
                 onClicked: {
                     if (launcherPopup.menuApp) {
@@ -335,7 +335,7 @@ PlasmoidItem {
                 }
             }
             PlasmaExtras.MenuItem {
-                text: "Panele Sabitle"
+                text: splashyTheme.tr.apps_menu_pin || "Pin to Panel"
                 icon: "pin"
                 onClicked: {
                     if (launcherPopup.menuApp && launcherPopup.menuApp.desktopId) {
@@ -344,7 +344,7 @@ PlasmoidItem {
                 }
             }
             PlasmaExtras.MenuItem {
-                text: "Terminalde Çalıştır"
+                text: splashyTheme.tr.apps_menu_run_terminal || "Run in Terminal"
                 icon: "utilities-terminal"
                 onClicked: {
                     if (launcherPopup.menuApp) {
@@ -358,7 +358,7 @@ PlasmoidItem {
         PlasmaExtras.Menu {
             id: userAccountMenu
             PlasmaExtras.MenuItem {
-                text: "Hesap Ayarları (Kullanıcılar)"
+                text: splashyTheme.tr.apps_account_settings || "Account Settings (Users)"
                 icon: "user-identity"
                 onClicked: {
                     sysCtrl.openUserSettings()
@@ -367,7 +367,7 @@ PlasmoidItem {
             }
             PlasmaExtras.MenuItem { separator: true }
             PlasmaExtras.MenuItem {
-                text: "Ekranı Kilitle"
+                text: splashyTheme.tr.power_lock_screen || "Lock Screen"
                 icon: "system-lock-screen"
                 onClicked: {
                     sysCtrl.powerAction("lock")
@@ -375,7 +375,7 @@ PlasmoidItem {
                 }
             }
             PlasmaExtras.MenuItem {
-                text: "Oturumu Kapat"
+                text: splashyTheme.tr.power_logout || "Log Out"
                 icon: "system-log-out"
                 onClicked: {
                     sysCtrl.powerAction("logout")
@@ -397,8 +397,8 @@ PlasmoidItem {
                 if (root.expanded) {
                     sysCtrl.refreshUserInfo()
                     searchBox.text = ""
-                    launcherPopup.selectedCat = "Tümü"
-                    launcherPopup.filteredApps = sysCtrl.filterApps("", "Tümü")
+                    launcherPopup.selectedCat = "all"
+                    launcherPopup.filteredApps = sysCtrl.filterApps("", "all")
                     searchBox.forceActiveFocus()
                 }
             }
@@ -452,7 +452,7 @@ PlasmoidItem {
                             Text {
                                 anchors.fill: parent
                                 visible: searchBox.text.length === 0
-                                text: "Uygulama ara..."
+                                text: splashyTheme.tr.apps_search_placeholder || "Search applications..."
                                 color: splashyTheme.withAlpha(splashyTheme.muted, 0.8)
                                 font: searchBox.font
                             }
@@ -483,7 +483,7 @@ PlasmoidItem {
                                 Text {
                                     id: cLbl
                                     anchors.centerIn: parent
-                                    text: modelData
+                                    text: splashyTheme.tr["cat_" + modelData] || modelData
                                     color: launcherPopup.selectedCat === modelData ? splashyTheme.text : splashyTheme.textSecondary
                                     font.family: splashyTheme.monoFont
                                     font.pixelSize: Math.max(9, splashyTheme.baseFontSize)
@@ -705,7 +705,7 @@ PlasmoidItem {
 
                         QQC2.ToolTip.visible: userMa.containsMouse
                         QQC2.ToolTip.delay: 450
-                        QQC2.ToolTip.text: "Kullanıcı Hesabı Ayarları (Sağ tık: Oturum)"
+                        QQC2.ToolTip.text: splashyTheme.tr.apps_account_tooltip || "User Account Settings (Right-click: Session)"
                     }
 
                     // Icon-only Theme Manager Button right next to User Profile
@@ -742,17 +742,17 @@ PlasmoidItem {
 
                         QQC2.ToolTip.visible: tmMa.containsMouse
                         QQC2.ToolTip.delay: 350
-                        QQC2.ToolTip.text: "Splashy Tema Yöneticisi"
+                        QQC2.ToolTip.text: splashyTheme.tr.apps_theme_manager_tooltip || "Splashy Theme Manager"
                     }
 
                     Item { Layout.fillWidth: true }
 
                     Repeater {
                         model: [
-                            { icon: "system-lock-screen", act: "lock", tip: "Ekranı Kilitle" },
-                            { icon: "system-suspend", act: "suspend", tip: "Uyku" },
-                            { icon: "system-reboot", act: "reboot", tip: "Yeniden Başlat" },
-                            { icon: "system-shutdown", act: "poweroff", tip: "Bilgisayarı Kapat" }
+                            { icon: "system-lock-screen", act: "lock", tipKey: "power_lock_screen", tipDef: "Lock Screen" },
+                            { icon: "system-suspend", act: "suspend", tipKey: "power_suspend", tipDef: "Sleep" },
+                            { icon: "system-reboot", act: "reboot", tipKey: "power_restart", tipDef: "Restart" },
+                            { icon: "system-shutdown", act: "poweroff", tipKey: "power_shutdown", tipDef: "Shut Down" }
                         ]
                         Rectangle {
                             required property var modelData
@@ -778,7 +778,7 @@ PlasmoidItem {
                             }
                             QQC2.ToolTip.visible: pMa.containsMouse
                             QQC2.ToolTip.delay: 350
-                            QQC2.ToolTip.text: modelData.tip
+                            QQC2.ToolTip.text: splashyTheme.tr[modelData.tipKey] || modelData.tipDef
                         }
                     }
                 }

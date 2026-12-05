@@ -1,5 +1,7 @@
 #include "SplashyQuickRun.h"
+#include "SplashyThemeEngine.h"
 
+#include <QDBusConnection>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -14,6 +16,113 @@ SplashyQuickRun::SplashyQuickRun(QObject *parent)
     : QObject(parent) {
     m_terminalCommand = detectTerminal();
     reindexApps();
+}
+
+SplashyQuickRun::~SplashyQuickRun() {
+    if (m_dbusRegistered) {
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        bus.unregisterObject(QStringLiteral("/QuickRun"));
+        bus.unregisterService(QStringLiteral("org.splashy.QuickRun"));
+    }
+}
+
+void SplashyQuickRun::registerDbusBridge() {
+    if (m_dbusRegistered) return;
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) return;
+    bus.registerService(QStringLiteral("org.splashy.QuickRun"));
+    if (bus.registerObject(QStringLiteral("/QuickRun"), this, QDBusConnection::ExportScriptableSlots)) {
+        m_dbusRegistered = true;
+    }
+}
+
+void SplashyQuickRun::setWidgetFocusable(bool v) {
+    if (v) registerDbusBridge();
+    if (m_widgetFocusable == v) return;
+    m_widgetFocusable = v;
+    emit focusBridgeChanged();
+}
+
+bool SplashyQuickRun::tryFocusWidget() {
+    if (!m_widgetFocusable) return false;
+    emit focusRequested();
+    return true;
+}
+
+bool SplashyQuickRun::krunnerDisabled() const {
+    const QString cfgPath = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/kglobalshortcutsrc");
+    QFile f(cfgPath);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return false;
+    const QString content = QString::fromUtf8(f.readAll());
+    const int idx = content.indexOf(QStringLiteral("[services][org.kde.krunner.desktop]"));
+    if (idx < 0) return false;
+    const QString sec = content.mid(idx, 320);
+    return sec.contains(QStringLiteral("_launch=none"));
+}
+
+bool SplashyQuickRun::setKRunnerDisabled(bool disable) {
+    QString kw = QStandardPaths::findExecutable(QStringLiteral("kwriteconfig6"));
+    if (kw.isEmpty()) kw = QStandardPaths::findExecutable(QStringLiteral("kwriteconfig5"));
+    if (kw.isEmpty()) return false;
+
+    const QString val = disable
+        ? QStringLiteral("none,Alt+Space\tAlt+F2\tSearch,KRunner")
+        : QStringLiteral("Alt+Space\tAlt+F2\tSearch,Alt+Space\tAlt+F2\tSearch,KRunner");
+
+    QProcess::execute(kw, {QStringLiteral("--file"), QStringLiteral("kglobalshortcutsrc"),
+                           QStringLiteral("--group"), QStringLiteral("services"),
+                           QStringLiteral("--group"), QStringLiteral("org.kde.krunner.desktop"),
+                           QStringLiteral("--key"), QStringLiteral("_launch"), val});
+    QProcess::execute(kw, {QStringLiteral("--file"), QStringLiteral("krunnerrc"),
+                           QStringLiteral("--group"), QStringLiteral("General"),
+                           QStringLiteral("--key"), QStringLiteral("Enabled"),
+                           disable ? QStringLiteral("false") : QStringLiteral("true")});
+
+    if (disable) {
+        bindGlobalShortcut(QStringLiteral("Meta+Space\tAlt+Space"));
+    } else {
+        QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("restart"), QStringLiteral("plasma-kglobalaccel")});
+    }
+    emit shortcutStateChanged();
+    return true;
+}
+
+bool SplashyQuickRun::bindGlobalShortcut(const QString &shortcut) {
+    QString kw = QStandardPaths::findExecutable(QStringLiteral("kwriteconfig6"));
+    if (kw.isEmpty()) kw = QStandardPaths::findExecutable(QStringLiteral("kwriteconfig5"));
+    if (kw.isEmpty()) return false;
+
+    const QString sc = shortcut.trimmed().isEmpty() ? QStringLiteral("Meta+Space") : shortcut.trimmed();
+    QProcess::execute(kw, {QStringLiteral("--file"), QStringLiteral("kglobalshortcutsrc"),
+                           QStringLiteral("--group"), QStringLiteral("services"),
+                           QStringLiteral("--group"), QStringLiteral("App.Splashy.Runner.desktop"),
+                           QStringLiteral("--key"), QStringLiteral("_launch"),
+                           sc + QStringLiteral(",Meta+Space,Splashy Runner")});
+    QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("restart"), QStringLiteral("plasma-kglobalaccel")});
+    emit shortcutStateChanged();
+    return true;
+}
+
+void SplashyQuickRun::openRunnerApp(bool smart) {
+    const QString bin = QDir::homePath() + QStringLiteral("/.local/bin/splashy-runner");
+    const QStringList args = smart ? QStringList{QStringLiteral("--smart")} : QStringList{};
+    if (QFile::exists(bin)) {
+        QProcess::startDetached(bin, args);
+    } else {
+        QProcess::startDetached(QStringLiteral("splashy-runner"), args);
+    }
+}
+
+bool SplashyQuickRun::executeInTerminal(const QString &rawInput) {
+    QString cmd = rawInput.trimmed();
+    if (cmd.startsWith('!')) cmd = cmd.mid(1).trimmed();
+    if (cmd.isEmpty()) return false;
+    const bool ok = launchInTerminal(cmd);
+    m_lastOutput = ok
+        ? (QStringLiteral("terminal: ") + cmd)
+        : SplashyThemeEngine::translate(QStringLiteral("qr_terminal_failed"), QStringLiteral("failed to open terminal"));
+    emit lastOutputChanged();
+    return ok;
 }
 
 void SplashyQuickRun::setTerminalCommand(const QString &cmd) {
@@ -83,6 +192,25 @@ void SplashyQuickRun::reindexApps() {
             if (!noDisplay && !hidden && !app.name.isEmpty() && !app.exec.isEmpty()) {
                 m_apps.push_back(std::move(app));
             }
+        }
+    }
+
+    // Also index Splashy-managed custom terminal commands (~/.local/bin/* marked with "# splashy-managed-cmd")
+    QDir localBin(QDir::homePath() + QStringLiteral("/.local/bin"));
+    if (localBin.exists()) {
+        for (const QString &file : localBin.entryList(QDir::Files | QDir::Executable)) {
+            QFile f(localBin.filePath(file));
+            if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) continue;
+            const QString head = QString::fromUtf8(f.read(512));
+            if (!head.contains(QStringLiteral("splashy-managed-cmd"))) continue;
+            SplashyDesktopApp cmdApp;
+            cmdApp.name = file;
+            cmdApp.genericName = QStringLiteral("Splashy Terminal Command");
+            cmdApp.exec = localBin.filePath(file) + QStringLiteral("; read -n 1 -s -r -p ''");
+            cmdApp.icon = QStringLiteral("utilities-terminal");
+            cmdApp.keywords = QStringLiteral("terminal command splashy wired ") + file;
+            cmdApp.terminal = true;
+            m_apps.push_back(std::move(cmdApp));
         }
     }
 }
@@ -176,6 +304,7 @@ QVariantList SplashyQuickRun::search(const QString &query, int maxResults) const
         m[QStringLiteral("title")] = q.mid(1).trimmed();
         m[QStringLiteral("subtitle")] = QStringLiteral("terminal :: ") + m_terminalCommand;
         m[QStringLiteral("exec")] = q.mid(1).trimmed();
+        m[QStringLiteral("icon")] = QStringLiteral("utilities-terminal");
         out.append(m);
         return out;
     }
@@ -215,6 +344,7 @@ QVariantList SplashyQuickRun::search(const QString &query, int maxResults) const
         m[QStringLiteral("title")] = sc.app->name;
         m[QStringLiteral("subtitle")] = sc.app->genericName.isEmpty() ? sc.app->exec : sc.app->genericName;
         m[QStringLiteral("exec")] = sc.app->exec;
+        m[QStringLiteral("icon")] = sc.app->icon;
         out.append(m);
     }
 
@@ -279,13 +409,16 @@ bool SplashyQuickRun::executeEntry(const QVariantMap &entry) {
     }
     if (kind == QStringLiteral("app")) {
         const bool ok = launchDetachedExec(exec);
-        m_lastOutput = ok ? (QStringLiteral("başlatıldı: ") + entry.value(QStringLiteral("title")).toString())
-                          : QStringLiteral("başlatılamadı");
+        m_lastOutput = ok
+            ? (SplashyThemeEngine::translate(QStringLiteral("qr_launched"), QStringLiteral("launched: ")) + entry.value(QStringLiteral("title")).toString())
+            : SplashyThemeEngine::translate(QStringLiteral("qr_launch_failed"), QStringLiteral("failed to launch"));
         emit lastOutputChanged();
         return ok;
     }
     const bool ok = launchInTerminal(exec);
-    m_lastOutput = ok ? (QStringLiteral("terminal: ") + exec) : QStringLiteral("terminal açılamadı");
+    m_lastOutput = ok
+        ? (QStringLiteral("terminal: ") + exec)
+        : SplashyThemeEngine::translate(QStringLiteral("qr_terminal_failed"), QStringLiteral("failed to open terminal"));
     emit lastOutputChanged();
     return ok;
 }

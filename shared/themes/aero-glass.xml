@@ -28,4 +28,7 @@
   <frame style="box" borderWidth="1" cornerAccent="true" cornerThickness="2" cornerLength="14" overflowMode="expand" cornerRadius="10" padding="12" backgroundOpacity="0.55" showTitle="true" showFooter="true"/>
   <charts barStyle="line" barHeight="6" barSegments="10" lineWidth="2.0" fillArea="true" pieInnerRatio="0.52" showGrid="true"/>
   <panel background="#2d5a85" backgroundBottom="#12273d" backgroundOpacity="0.82" hoverColor="#3d7bb3" activeColor="#59a7e0" borderColor="#a8deff" borderWidth="1" cornerRadius="12" glossOpacity="0.34" paddingX="12" paddingY="5" separatorColor="#59a7e0"/>
+  <runner background="#204469" backgroundBottom="#0f2033" borderColor="#a8deff" accent="#91ebff" backgroundOpacity="0.90" cornerRadius="14" borderWidth="1" prompt="aero@splashy:~$"/>
+  <workspaces activeColor="#ffffff" inactiveColor="#92bdd9" underlineColor="#91ebff" showBox="false" underlineWidth="12"/>
+  <wired gradTop="#91ebff" gradMid="#58b9ff" gradBot="#8488ff" haloHi="#4076b2" haloLo="#28487a" accent="#64f5eb"/>
 </splashy-theme>

@@ -8,3 +8,5 @@ SplashyBar 1.0 SplashyBar.qml
 SplashyLineChart 1.0 SplashyLineChart.qml
 SplashyPieChart 1.0 SplashyPieChart.qml
 SplashyCommonConfig 1.0 SplashyCommonConfig.qml
+SplashyScrollBox 1.0 SplashyScrollBox.qml
+SplashyConfigPage 1.0 SplashyConfigPage.qml

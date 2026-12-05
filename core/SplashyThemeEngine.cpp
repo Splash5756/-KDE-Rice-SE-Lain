@@ -1,14 +1,59 @@
 #include "SplashyThemeEngine.h"
 
+#include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDir>
 #include <QDomDocument>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocale>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTimer>
+
+namespace {
+
+QStringList localeSearchDirs() {
+    QStringList dirs;
+    const QString dataHome = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    if (!dataHome.isEmpty()) dirs << (dataHome + QStringLiteral("/splashy/locales"));
+    dirs << QStringLiteral("/usr/share/splashy/locales");
+    const QString appDir = QCoreApplication::applicationDirPath();
+    if (!appDir.isEmpty()) {
+        dirs << (appDir + QStringLiteral("/../shared/locales"));
+        dirs << (appDir + QStringLiteral("/../../shared/locales"));
+    }
+    dirs << (QDir::currentPath() + QStringLiteral("/shared/locales"));
+    return dirs;
+}
+
+QVariantMap readJsonLocaleFile(const QString &code) {
+    if (code.isEmpty()) return {};
+    for (const QString &dir : localeSearchDirs()) {
+        const QString path = dir + QStringLiteral("/") + code + QStringLiteral(".json");
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) continue;
+        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+        if (doc.isObject()) return doc.object().toVariantMap();
+    }
+    return {};
+}
+
+QString &cachedActiveLang() {
+    static QString s_lang;
+    return s_lang;
+}
+
+QVariantMap &cachedActiveMap() {
+    static QVariantMap s_map;
+    return s_map;
+}
+
+} // namespace
 
 SplashyThemeEngine::SplashyThemeEngine(QObject *parent)
     : QObject(parent) {
@@ -41,9 +86,87 @@ QString SplashyThemeEngine::defaultThemePath() {
     return cfgDir + QStringLiteral("/splashy/theme.xml");
 }
 
+QStringList SplashyThemeEngine::discoverLocaleCodes() {
+    QSet<QString> found;
+    found.insert(QStringLiteral("en"));
+    found.insert(QStringLiteral("tr"));
+    for (const QString &dirPath : localeSearchDirs()) {
+        QDir d(dirPath);
+        if (!d.exists()) continue;
+        for (const QString &file : d.entryList({QStringLiteral("*.json")}, QDir::Files)) {
+            const QString base = QFileInfo(file).completeBaseName().trimmed().toLower();
+            if (!base.isEmpty()) found.insert(base);
+        }
+    }
+    QStringList sorted = found.values();
+    sorted.sort();
+    sorted.prepend(QStringLiteral("auto"));
+    return sorted;
+}
+
+QString SplashyThemeEngine::resolveLanguageCode(const QString &configured) {
+    const QString cfg = configured.trimmed().toLower();
+    if (!cfg.isEmpty() && cfg != QStringLiteral("auto")) {
+        return cfg;
+    }
+    const QString sys = QLocale::system().name().toLower(); // e.g. "tr_tr", "en_us", "de_de"
+    const QString base = sys.section('_', 0, 0);
+    if (!base.isEmpty() && !readJsonLocaleFile(base).isEmpty()) {
+        return base;
+    }
+    if (base == QStringLiteral("tr")) return QStringLiteral("tr");
+    return QStringLiteral("en");
+}
+
+QVariantMap SplashyThemeEngine::loadTranslationsFor(const QString &langCode) {
+    const QString resolved = resolveLanguageCode(langCode);
+    QVariantMap merged = readJsonLocaleFile(QStringLiteral("en"));
+    if (resolved != QStringLiteral("en")) {
+        const QVariantMap overlay = readJsonLocaleFile(resolved);
+        for (auto it = overlay.cbegin(); it != overlay.cend(); ++it) {
+            if (!it.value().toString().isEmpty()) {
+                merged.insert(it.key(), it.value());
+            }
+        }
+    }
+    return merged;
+}
+
+QString SplashyThemeEngine::activeLanguageCode() {
+    if (!cachedActiveLang().isEmpty()) return cachedActiveLang();
+    return resolveLanguageCode(QStringLiteral("auto"));
+}
+
+QString SplashyThemeEngine::translate(const QString &key, const QString &fallback) {
+    const QString lang = activeLanguageCode();
+    if (cachedActiveMap().isEmpty()) {
+        cachedActiveMap() = loadTranslationsFor(lang);
+    }
+    const QString v = cachedActiveMap().value(key).toString();
+    if (!v.isEmpty()) return v;
+    return fallback.isEmpty() ? key : fallback;
+}
+
+QString SplashyThemeEngine::t(const QString &key, const QString &fallback) const {
+    const QString v = m_translations.value(key).toString();
+    if (!v.isEmpty()) return v;
+    return fallback.isEmpty() ? key : fallback;
+}
+
+QString SplashyThemeEngine::languageDisplayName(const QString &code) const {
+    const QString c = code.trimmed().toLower();
+    if (c.isEmpty() || c == QStringLiteral("auto")) {
+        return t(QStringLiteral("common_auto"), QStringLiteral("Auto (System)"));
+    }
+    const QVariantMap map = readJsonLocaleFile(c);
+    const QString native = map.value(QStringLiteral("_language_name")).toString();
+    if (!native.isEmpty()) return native + QStringLiteral(" (") + c + QStringLiteral(")");
+    return c.toUpper();
+}
+
 QString SplashyThemeEngine::builtInDefaultXml() {
     return QStringLiteral(R"(<?xml version="1.0" encoding="UTF-8"?>
-<splashy-theme name="Wired Lain" id="wired-lain" version="1">
+<splashy-theme name="Wired Lain" id="wired-lain" version="1" language="auto">
   <palette>
     <color key="background">#07060a</color>
     <color key="surface">#372f44</color>
@@ -75,6 +198,9 @@ QString SplashyThemeEngine::builtInDefaultXml() {
   </frame>
   <charts barStyle="line" barHeight="5" barSegments="10" lineWidth="1.5" fillArea="true" pieInnerRatio="0.52" showGrid="true"/>
   <panel background="#2a1f3d" backgroundBottom="#1c142b" backgroundOpacity="0.82" hoverColor="#3d2f57" activeColor="#574775" borderColor="#685e77" borderWidth="0" cornerRadius="14" glossOpacity="0.0" paddingX="12" paddingY="6" separatorColor="#4c445b"/>
+  <runner background="#231934" backgroundBottom="#150f22" borderColor="#857b96" accent="#dad2e7" backgroundOpacity="0.92" cornerRadius="16" borderWidth="1" prompt="lain@wired:~$"/>
+  <workspaces activeColor="#ffffff" inactiveColor="#8a829c" underlineColor="#ffffff" showBox="false" underlineWidth="12"/>
+  <wired gradTop="#f88eb2" gradMid="#dc6ca2" gradBot="#a672ee" haloHi="#924e7c" haloLo="#56345c" accent="#7ee0f6"/>
   <widgets>
     <widget id="Widget.Splashy.SystemInfo" title="wired::sysinfo" footer="cpu / gpu / mem / net">
       <template mode="Text"><![CDATA[<span style="color:{{muted}};">{{label}}</span> <span style="color:{{text}};">{{value}}</span>]]></template>
@@ -205,6 +331,12 @@ bool SplashyThemeEngine::parseXml(const QString &xml) {
 
     m_themeName = root.attribute(QStringLiteral("name"), QStringLiteral("Wired Lain"));
     m_themeId = root.attribute(QStringLiteral("id"), QStringLiteral("custom"));
+    m_language = root.attribute(QStringLiteral("language"), QStringLiteral("auto")).trimmed().toLower();
+    if (m_language.isEmpty()) m_language = QStringLiteral("auto");
+    m_resolvedLanguage = resolveLanguageCode(m_language);
+    m_translations = loadTranslationsFor(m_resolvedLanguage);
+    cachedActiveLang() = m_resolvedLanguage;
+    cachedActiveMap() = m_translations;
 
     m_colors.clear();
     m_widgetAttrs.clear();
@@ -295,6 +427,59 @@ bool SplashyThemeEngine::parseXml(const QString &xml) {
         if (panel.hasAttribute(QStringLiteral("paddingX"))) m_panelPaddingX = panel.attribute(QStringLiteral("paddingX")).toInt();
         if (panel.hasAttribute(QStringLiteral("paddingY"))) m_panelPaddingY = panel.attribute(QStringLiteral("paddingY")).toInt();
         if (panel.hasAttribute(QStringLiteral("separatorColor"))) m_panelSeparatorColor = panel.attribute(QStringLiteral("separatorColor"));
+    }
+
+    // Runner theme (defaults track panel/palette unless overridden by <runner>)
+    m_runnerBg = m_panelBg;
+    m_runnerBgBottom = m_panelBgBottom;
+    m_runnerBorderColor = m_colors.value(QStringLiteral("borderStrong"), m_panelBorderColor);
+    m_runnerAccent = m_colors.value(QStringLiteral("accent"), QStringLiteral("#dad2e7"));
+    m_runnerOpacity = qBound(0.4, m_panelOpacity + 0.08, 0.98);
+    m_runnerCornerRadius = qMax(6, m_panelCornerRadius + 2);
+    m_runnerBorderWidth = qMax(1, m_panelBorderWidth);
+    m_runnerPrompt = QStringLiteral("lain@wired:~$");
+    const QDomElement runnerEl = root.firstChildElement(QStringLiteral("runner"));
+    if (!runnerEl.isNull()) {
+        if (runnerEl.hasAttribute(QStringLiteral("background"))) m_runnerBg = runnerEl.attribute(QStringLiteral("background"));
+        if (runnerEl.hasAttribute(QStringLiteral("backgroundBottom"))) m_runnerBgBottom = runnerEl.attribute(QStringLiteral("backgroundBottom"));
+        if (runnerEl.hasAttribute(QStringLiteral("borderColor"))) m_runnerBorderColor = runnerEl.attribute(QStringLiteral("borderColor"));
+        if (runnerEl.hasAttribute(QStringLiteral("accent"))) m_runnerAccent = runnerEl.attribute(QStringLiteral("accent"));
+        if (runnerEl.hasAttribute(QStringLiteral("backgroundOpacity"))) m_runnerOpacity = qBound(0.2, runnerEl.attribute(QStringLiteral("backgroundOpacity")).toDouble(), 1.0);
+        if (runnerEl.hasAttribute(QStringLiteral("cornerRadius"))) m_runnerCornerRadius = qBound(0, runnerEl.attribute(QStringLiteral("cornerRadius")).toInt(), 32);
+        if (runnerEl.hasAttribute(QStringLiteral("borderWidth"))) m_runnerBorderWidth = qBound(0, runnerEl.attribute(QStringLiteral("borderWidth")).toInt(), 6);
+        if (runnerEl.hasAttribute(QStringLiteral("prompt"))) m_runnerPrompt = runnerEl.attribute(QStringLiteral("prompt"));
+    }
+
+    // Workspaces applet theme (clean bright white active + dimmer inactive + thin underline, no box by default)
+    m_wsActiveColor = QStringLiteral("#ffffff");
+    m_wsInactiveColor = m_colors.value(QStringLiteral("muted"), QStringLiteral("#8a829c"));
+    m_wsUnderlineColor = QStringLiteral("#ffffff");
+    m_wsShowBox = false;
+    m_wsUnderlineWidth = 12;
+    const QDomElement wsEl = root.firstChildElement(QStringLiteral("workspaces"));
+    if (!wsEl.isNull()) {
+        if (wsEl.hasAttribute(QStringLiteral("activeColor"))) m_wsActiveColor = wsEl.attribute(QStringLiteral("activeColor"));
+        if (wsEl.hasAttribute(QStringLiteral("inactiveColor"))) m_wsInactiveColor = wsEl.attribute(QStringLiteral("inactiveColor"));
+        if (wsEl.hasAttribute(QStringLiteral("underlineColor"))) m_wsUnderlineColor = wsEl.attribute(QStringLiteral("underlineColor"));
+        if (wsEl.hasAttribute(QStringLiteral("showBox"))) m_wsShowBox = wsEl.attribute(QStringLiteral("showBox")) == QStringLiteral("true");
+        if (wsEl.hasAttribute(QStringLiteral("underlineWidth"))) m_wsUnderlineWidth = qBound(4, wsEl.attribute(QStringLiteral("underlineWidth")).toInt(), 28);
+    }
+
+    // 'wired' terminal fetch theme colors
+    m_wiredGradTop = QStringLiteral("#f88eb2");
+    m_wiredGradMid = QStringLiteral("#dc6ca2");
+    m_wiredGradBot = QStringLiteral("#a672ee");
+    m_wiredHaloHi = QStringLiteral("#924e7c");
+    m_wiredHaloLo = QStringLiteral("#56345c");
+    m_wiredAccent = QStringLiteral("#7ee0f6");
+    const QDomElement wiredEl = root.firstChildElement(QStringLiteral("wired"));
+    if (!wiredEl.isNull()) {
+        if (wiredEl.hasAttribute(QStringLiteral("gradTop"))) m_wiredGradTop = wiredEl.attribute(QStringLiteral("gradTop"));
+        if (wiredEl.hasAttribute(QStringLiteral("gradMid"))) m_wiredGradMid = wiredEl.attribute(QStringLiteral("gradMid"));
+        if (wiredEl.hasAttribute(QStringLiteral("gradBot"))) m_wiredGradBot = wiredEl.attribute(QStringLiteral("gradBot"));
+        if (wiredEl.hasAttribute(QStringLiteral("haloHi"))) m_wiredHaloHi = wiredEl.attribute(QStringLiteral("haloHi"));
+        if (wiredEl.hasAttribute(QStringLiteral("haloLo"))) m_wiredHaloLo = wiredEl.attribute(QStringLiteral("haloLo"));
+        if (wiredEl.hasAttribute(QStringLiteral("accent"))) m_wiredAccent = wiredEl.attribute(QStringLiteral("accent"));
     }
 
     // Per-widget sections
@@ -474,7 +659,7 @@ bool SplashyThemeEngine::syncSystemTheme() const {
     const QString iconTplDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/splashy/icon-templates");
     const QString iconDstDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/icons/Splashy-Icons/scalable");
     if (QDir(iconTplDir).exists() && QDir(iconDstDir).exists()) {
-        const QStringList subdirs = {QStringLiteral("apps"), QStringLiteral("status")};
+        const QStringList subdirs = {QStringLiteral("apps"), QStringLiteral("status"), QStringLiteral("actions"), QStringLiteral("places")};
         const QString fgHex = textSecondary().name();
         const QString accHex = accent().name();
         const QString mutHex = muted().name();

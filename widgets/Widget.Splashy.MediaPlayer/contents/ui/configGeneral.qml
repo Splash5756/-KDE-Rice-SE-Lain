@@ -1,24 +1,34 @@
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import "splashy"
 
-Kirigami.FormLayout {
+SplashyConfigPage {
+    id: cfgScrollRoot
+
+    SplashyThemeEngine { id: splashyTheme }
+    readonly property var tr: splashyTheme.tr
+
     property alias cfg_coverMode: coverCombo.currentValue
     property alias cfg_showProgress: progCheck.checked
     property alias cfg_hideWhenIdle: hideCheck.checked
+    property alias cfg_hideWhenPaused: hidePausedCheck.checked
 
     QQC2.ComboBox {
-        id: coverCombo
-        Kirigami.FormData.label: "Albüm Kapağı:"
-        textRole: "text"
-        valueRole: "value"
-        model: [
-            { text: "Tema Tonlu / Düşük Kontrast", value: "tinted" },
-            { text: "Orijinal Renkli", value: "normal" },
-            { text: "Kapalı", value: "none" }
-        ]
-    }
+            id: coverCombo
+            Layout.fillWidth: true
+            Kirigami.FormData.label: tr.cfg_media_cover || "Album Art:"
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { text: tr.cfg_media_tinted || "Theme-Tinted / Low Contrast", value: "tinted" },
+                { text: tr.cfg_media_normal || "Original Colors", value: "normal" },
+                { text: tr.cfg_media_none || "Hidden", value: "none" }
+            ]
+        }
 
-    QQC2.CheckBox { id: progCheck; text: "İlerleme çubuğu ve süreyi göster" }
-    QQC2.CheckBox { id: hideCheck; text: "Aktif oynatıcı yokken gizle" }
+        QQC2.CheckBox { id: progCheck; Layout.fillWidth: true; text: tr.cfg_media_progress || "Show progress bar and duration" }
+        QQC2.CheckBox { id: hideCheck; Layout.fillWidth: true; text: tr.cfg_media_hide_idle || "Hide when no active player" }
+        QQC2.CheckBox { id: hidePausedCheck; Layout.fillWidth: true; text: tr.cfg_media_hide_paused || "Also hide when media is paused / stopped" }
 }

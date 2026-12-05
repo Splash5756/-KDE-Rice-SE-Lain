@@ -10,7 +10,7 @@
     <entry name="showWeather" type="Bool"><default>true</default></entry>
     <entry name="weatherPluginPath" type="String"><default></default></entry>
     <entry name="weatherLocation" type="String"><default>Istanbul</default></entry>
-    <entry name="weatherLanguage" type="String"><default>tr</default></entry>
+    <entry name="weatherLanguage" type="String"><default>auto</default></entry>
     <entry name="showNotifications" type="Bool"><default>true</default></entry>
   </group>
 </kcfg>

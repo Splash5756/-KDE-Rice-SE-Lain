@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
@@ -123,12 +124,12 @@ PlasmoidItem {
     // Unified Translucent-Purple Pro Control Center with expandable Wi-Fi, Bluetooth & Audio Sink sub-pages!
     fullRepresentation: Item {
         id: ccPopup
-        Layout.minimumWidth: 380
-        Layout.preferredWidth: 380
-        Layout.minimumHeight: 430
-        Layout.preferredHeight: 430
-        implicitWidth: 380
-        implicitHeight: 430
+        Layout.minimumWidth: 386
+        Layout.preferredWidth: 386
+        Layout.minimumHeight: 492
+        Layout.preferredHeight: 492
+        implicitWidth: 386
+        implicitHeight: 492
 
         property string activePage: "main" // "main" | "wifi" | "bluetooth" | "audio"
         property string pendingWifiSsid: ""
@@ -171,7 +172,7 @@ PlasmoidItem {
 
                     Column {
                         Text {
-                            text: "Kontrol Merkezi"
+                            text: splashyTheme.tr.cc_title || "Control Center"
                             color: splashyTheme.text
                             font.family: splashyTheme.monoFont
                             font.pixelSize: splashyTheme.baseFontSize + 2
@@ -179,7 +180,7 @@ PlasmoidItem {
                         }
                         Text {
                             text: ctrl.batteryPresent
-                                ? ("Pil %" + ctrl.batteryPercent + " · " + ctrl.batteryStatus)
+                                ? ((splashyTheme.tr.cc_battery_prefix || "Battery") + " " + ctrl.batteryPercent + "% · " + ctrl.batteryStatus)
                                 : "wired::control"
                             color: splashyTheme.muted
                             font.family: splashyTheme.monoFont
@@ -191,13 +192,30 @@ PlasmoidItem {
 
                     Rectangle {
                         width: 32; height: 32; radius: 9
+                        color: emBtnMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.4)
+                        Behavior on color { ColorAnimation { duration: 110 } }
+                        Kirigami.Icon { anchors.centerIn: parent; width: 16; height: 16; source: "document-edit" }
+                        MouseArea {
+                            id: emBtnMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { ctrl.toggleSafeEditMode(); root.expanded = false }
+                        }
+                        QQC2.ToolTip.visible: emBtnMa.containsMouse
+                        QQC2.ToolTip.delay: 350
+                        QQC2.ToolTip.text: splashyTheme.tr.cc_edit_mode_tip || "Toggle KDE Edit Mode safely"
+                    }
+
+                    Rectangle {
+                        width: 32; height: 32; radius: 9
                         color: tmBtnMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.4)
                         Behavior on color { ColorAnimation { duration: 110 } }
-                        Kirigami.Icon { anchors.centerIn: parent; width: 17; height: 17; source: "systemsettings" }
+                        Kirigami.Icon { anchors.centerIn: parent; width: 17; height: 17; source: "preferences-desktop-theme" }
                         MouseArea {
                             id: tmBtnMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: { ctrl.launchThemeManager(); root.expanded = false }
                         }
+                        QQC2.ToolTip.visible: tmBtnMa.containsMouse
+                        QQC2.ToolTip.delay: 350
+                        QQC2.ToolTip.text: splashyTheme.tr.apps_theme_manager_tooltip || "Splashy Theme Manager"
                     }
 
                     Rectangle {
@@ -209,6 +227,9 @@ PlasmoidItem {
                             id: lkBtnMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: { ctrl.powerAction("lock"); root.expanded = false }
                         }
+                        QQC2.ToolTip.visible: lkBtnMa.containsMouse
+                        QQC2.ToolTip.delay: 350
+                        QQC2.ToolTip.text: splashyTheme.tr.power_lock_screen || "Lock Screen"
                     }
                 }
 
@@ -261,7 +282,7 @@ PlasmoidItem {
                                         Text {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignLeft
-                                            text: ctrl.wifiEnabled ? (ctrl.wifiName || "Açık") : "Kapalı"
+                                            text: ctrl.wifiEnabled ? (ctrl.wifiName || (splashyTheme.tr.common_on || "On")) : (splashyTheme.tr.common_off || "Off")
                                             color: splashyTheme.textSecondary
                                             font.family: splashyTheme.monoFont
                                             font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
@@ -335,7 +356,7 @@ PlasmoidItem {
                                         Text {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignLeft
-                                            text: ctrl.bluetoothEnabled ? "Açık" : "Kapalı"
+                                            text: ctrl.bluetoothEnabled ? (splashyTheme.tr.common_on || "On") : (splashyTheme.tr.common_off || "Off")
                                             color: splashyTheme.textSecondary
                                             font.family: splashyTheme.monoFont
                                             font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
@@ -400,7 +421,7 @@ PlasmoidItem {
                                         Text {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignLeft
-                                            text: "Ses"
+                                            text: splashyTheme.tr.cc_audio || "Audio"
                                             color: splashyTheme.text
                                             font.family: splashyTheme.monoFont
                                             font.pixelSize: splashyTheme.baseFontSize + 1
@@ -409,7 +430,7 @@ PlasmoidItem {
                                         Text {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignLeft
-                                            text: ctrl.muted ? "Sessiz" : ("%" + ctrl.volume)
+                                            text: ctrl.muted ? (splashyTheme.tr.common_muted || "Muted") : (ctrl.volume + "%")
                                             color: splashyTheme.textSecondary
                                             font.family: splashyTheme.monoFont
                                             font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
@@ -467,7 +488,7 @@ PlasmoidItem {
                                 Text {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignLeft
-                                    text: "Güç Modu"
+                                    text: splashyTheme.tr.cc_power_profile || "Power Mode"
                                     color: splashyTheme.text
                                     font.family: splashyTheme.monoFont
                                     font.pixelSize: splashyTheme.baseFontSize + 1
@@ -491,7 +512,73 @@ PlasmoidItem {
                     }
                 }
 
-                // Soft purple-glass Sliders Card (Volume & Brightness — now properly themed!)
+                // Compact 2-pill KDE Quick Toggles: Night Light + Do Not Disturb
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 36
+                        radius: 10
+                        color: ctrl.nightLightEnabled
+                            ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.72)
+                            : (nlMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.35))
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        RowLayout {
+                            anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
+                            Kirigami.Icon { width: 16; height: 16; source: "redshift-status-on"; opacity: ctrl.nightLightEnabled ? 1.0 : 0.55 }
+                            Text {
+                                Layout.fillWidth: true
+                                text: splashyTheme.tr.cc_night_light || "Night Light"
+                                color: ctrl.nightLightEnabled ? splashyTheme.text : splashyTheme.textSecondary
+                                font.family: splashyTheme.monoFont
+                                font.pixelSize: splashyTheme.baseFontSize
+                                elide: Text.ElideRight
+                            }
+                        }
+                        MouseArea {
+                            id: nlMa; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton) { ctrl.openKcm("kcm_nightlight"); root.expanded = false }
+                                else ctrl.toggleNightLight()
+                                mouse.accepted = true
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 36
+                        radius: 10
+                        color: ctrl.dndEnabled
+                            ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.72)
+                            : (dndMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.35))
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        RowLayout {
+                            anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
+                            Kirigami.Icon { width: 16; height: 16; source: "notifications-disabled"; opacity: ctrl.dndEnabled ? 1.0 : 0.55 }
+                            Text {
+                                Layout.fillWidth: true
+                                text: splashyTheme.tr.cc_dnd || "Do Not Disturb"
+                                color: ctrl.dndEnabled ? splashyTheme.text : splashyTheme.textSecondary
+                                font.family: splashyTheme.monoFont
+                                font.pixelSize: splashyTheme.baseFontSize
+                                elide: Text.ElideRight
+                            }
+                        }
+                        MouseArea {
+                            id: dndMa; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton) { ctrl.openKcm("kcm_notifications"); root.expanded = false }
+                                else ctrl.toggleDnd()
+                                mouse.accepted = true
+                            }
+                        }
+                    }
+                }
+
+                // Soft purple-glass Sliders Card (Volume, Microphone & Brightness — all themed!)
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: slidersCol.implicitHeight + 20
@@ -502,7 +589,7 @@ PlasmoidItem {
                         id: slidersCol
                         anchors.fill: parent
                         anchors.margins: 10
-                        spacing: 10
+                        spacing: 9
 
                         SplashySlider {
                             Layout.fillWidth: true
@@ -514,6 +601,18 @@ PlasmoidItem {
                             muted: ctrl.muted
                             onMoved: newValue => ctrl.setVolume(Math.round(newValue))
                             onIconClicked: ctrl.toggleMute()
+                        }
+
+                        SplashySlider {
+                            Layout.fillWidth: true
+                            theme: splashyTheme
+                            iconName: ctrl.micMuted ? "microphone-sensitivity-muted" : "audio-input-microphone"
+                            value: ctrl.micVolume
+                            from: 0
+                            to: 120
+                            muted: ctrl.micMuted
+                            onMoved: newValue => ctrl.setMicVolume(Math.round(newValue))
+                            onIconClicked: ctrl.toggleMicMute()
                         }
 
                         SplashySlider {
@@ -545,10 +644,10 @@ PlasmoidItem {
 
                         Repeater {
                             model: [
-                                { lbl: "Kilitle", icon: "system-lock-screen", act: "lock" },
-                                { lbl: "Uyku", icon: "system-suspend", act: "suspend" },
-                                { lbl: "Yeniden", icon: "system-reboot", act: "reboot" },
-                                { lbl: "Kapat", icon: "system-shutdown", act: "poweroff" }
+                                { lblKey: "power_lock", lblDef: "Lock", icon: "system-lock-screen", act: "lock" },
+                                { lblKey: "power_suspend", lblDef: "Sleep", icon: "system-suspend", act: "suspend" },
+                                { lblKey: "power_reboot", lblDef: "Reboot", icon: "system-reboot", act: "reboot" },
+                                { lblKey: "power_poweroff_short", lblDef: "Power Off", icon: "system-shutdown", act: "poweroff" }
                             ]
                             Rectangle {
                                 required property var modelData
@@ -566,7 +665,7 @@ PlasmoidItem {
                                     Kirigami.Icon { anchors.horizontalCenter: parent.horizontalCenter; width: 16; height: 16; source: modelData.icon }
                                     Text {
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        text: modelData.lbl
+                                        text: splashyTheme.tr[modelData.lblKey] || modelData.lblDef
                                         color: modelData.act === "poweroff" ? splashyTheme.critical : splashyTheme.textSecondary
                                         font.family: splashyTheme.monoFont
                                         font.pixelSize: Math.max(8, splashyTheme.baseFontSize - 1)
@@ -594,13 +693,13 @@ PlasmoidItem {
                     Rectangle {
                         implicitWidth: 64; implicitHeight: 28; radius: 8
                         color: wfBackMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.38)
-                        Text { anchors.centerIn: parent; text: "‹ Geri"; color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
+                        Text { anchors.centerIn: parent; text: "‹ " + (splashyTheme.tr.common_back || "Back"); color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
                         MouseArea { id: wfBackMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ccPopup.pendingWifiSsid = ""; ccPopup.activePage = "main" } }
                     }
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        text: "Wi-Fi Ağları"
+                        text: splashyTheme.tr.cc_wifi_networks || "Wi-Fi Networks"
                         color: splashyTheme.text
                         font.family: splashyTheme.monoFont
                         font.pixelSize: splashyTheme.baseFontSize + 1
@@ -609,8 +708,46 @@ PlasmoidItem {
                     Rectangle {
                         implicitWidth: 56; implicitHeight: 28; radius: 8
                         color: wfScanMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.38)
-                        Text { anchors.centerIn: parent; text: "Tara"; color: splashyTheme.textSecondary; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
+                        Text { anchors.centerIn: parent; text: splashyTheme.tr.common_scan || "Scan"; color: splashyTheme.textSecondary; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
                         MouseArea { id: wfScanMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ctrl.scanWifi() }
+                    }
+                    Rectangle {
+                        implicitWidth: 28; implicitHeight: 28; radius: 8
+                        color: wfSetMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.38)
+                        Kirigami.Icon { anchors.centerIn: parent; width: 15; height: 15; source: "systemsettings" }
+                        MouseArea { id: wfSetMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ctrl.openKcm("kcm_networkmanagement"); root.expanded = false } }
+                    }
+                }
+
+                // Active Wi-Fi info strip (IP + Disconnect + Forget)
+                Rectangle {
+                    visible: ctrl.wifiEnabled && ctrl.wifiName.length > 0
+                    Layout.fillWidth: true
+                    implicitHeight: 34
+                    radius: 9
+                    color: splashyTheme.withAlpha(splashyTheme.panelActive, 0.45)
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 8; spacing: 6
+                        Text {
+                            Layout.fillWidth: true
+                            text: ctrl.wifiName + (ctrl.wifiIp.length > 0 ? (" · " + ctrl.wifiIp) : "")
+                            color: splashyTheme.accent
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                            elide: Text.ElideRight
+                        }
+                        Rectangle {
+                            implicitWidth: dcLbl.implicitWidth + 10; implicitHeight: 22; radius: 6
+                            color: dcMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelBg, 0.5)
+                            Text { id: dcLbl; anchors.centerIn: parent; text: splashyTheme.tr.cc_disconnect || "Disconnect"; color: splashyTheme.textSecondary; font.family: splashyTheme.monoFont; font.pixelSize: 9 }
+                            MouseArea { id: dcMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ctrl.disconnectWifi() }
+                        }
+                        Rectangle {
+                            implicitWidth: fgLbl.implicitWidth + 10; implicitHeight: 22; radius: 6
+                            color: fgMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.critical, 0.4) : splashyTheme.withAlpha(splashyTheme.panelBg, 0.5)
+                            Text { id: fgLbl; anchors.centerIn: parent; text: splashyTheme.tr.cc_forget || "Forget"; color: splashyTheme.critical; font.family: splashyTheme.monoFont; font.pixelSize: 9 }
+                            MouseArea { id: fgMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ctrl.forgetWifi(ctrl.wifiName) }
+                        }
                     }
                 }
 
@@ -639,13 +776,13 @@ PlasmoidItem {
                             Text {
                                 anchors.fill: parent
                                 visible: wifiPassInput.text.length === 0
-                                text: ccPopup.pendingWifiSsid + " şifresi (Enter)..."
+                                text: (splashyTheme.tr.cc_wifi_pass_placeholder || "Password for {ssid} (Enter)...").replace("{ssid}", ccPopup.pendingWifiSsid)
                                 color: splashyTheme.textSecondary
                                 font: wifiPassInput.font
                             }
                         }
                         Text {
-                            text: "Bağlan"
+                            text: splashyTheme.tr.common_connect || "Connect"
                             color: splashyTheme.accent
                             font.family: splashyTheme.monoFont
                             font.pixelSize: splashyTheme.baseFontSize
@@ -698,7 +835,7 @@ PlasmoidItem {
                                 elide: Text.ElideRight
                             }
                             Text {
-                                text: (modelData.active ? "Bağlı · " : "") + modelData.signal + "%"
+                                text: (modelData.active ? ((splashyTheme.tr.common_connected || "Connected") + " · ") : "") + modelData.signal + "%"
                                 color: modelData.active ? splashyTheme.accent : splashyTheme.muted
                                 font.family: splashyTheme.monoFont
                                 font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
@@ -733,13 +870,13 @@ PlasmoidItem {
                     Rectangle {
                         implicitWidth: 64; implicitHeight: 28; radius: 8
                         color: btBackMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.38)
-                        Text { anchors.centerIn: parent; text: "‹ Geri"; color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
+                        Text { anchors.centerIn: parent; text: "‹ " + (splashyTheme.tr.common_back || "Back"); color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
                         MouseArea { id: btBackMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ccPopup.activePage = "main" }
                     }
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        text: "Bluetooth Aygıtları"
+                        text: splashyTheme.tr.cc_bt_devices || "Bluetooth Devices"
                         color: splashyTheme.text
                         font.family: splashyTheme.monoFont
                         font.pixelSize: splashyTheme.baseFontSize + 1
@@ -748,9 +885,23 @@ PlasmoidItem {
                     Rectangle {
                         implicitWidth: 56; implicitHeight: 28; radius: 8
                         color: btRefMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.38)
-                        Text { anchors.centerIn: parent; text: "Yenile"; color: splashyTheme.textSecondary; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
-                        MouseArea { id: btRefMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ctrl.refreshBluetoothDevices() }
+                        Text { anchors.centerIn: parent; text: splashyTheme.tr.common_scan || "Scan"; color: splashyTheme.textSecondary; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
+                        MouseArea { id: btRefMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ctrl.scanBluetooth() }
                     }
+                    Rectangle {
+                        implicitWidth: 28; implicitHeight: 28; radius: 8
+                        color: btSetMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.38)
+                        Kirigami.Icon { anchors.centerIn: parent; width: 15; height: 15; source: "systemsettings" }
+                        MouseArea { id: btSetMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ctrl.openKcm("kcm_bluetooth"); root.expanded = false } }
+                    }
+                }
+
+                Text {
+                    visible: ctrl.actionStatus.length > 0
+                    text: ctrl.actionStatus
+                    color: splashyTheme.accent
+                    font.family: splashyTheme.monoFont
+                    font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
                 }
 
                 ListView {
@@ -782,7 +933,7 @@ PlasmoidItem {
                                 elide: Text.ElideRight
                             }
                             Text {
-                                text: modelData.connected ? "Bağlı" : "Bağlan"
+                                text: modelData.connected ? (splashyTheme.tr.common_connected || "Connected") : (splashyTheme.tr.common_connect || "Connect")
                                 color: modelData.connected ? splashyTheme.accent : splashyTheme.muted
                                 font.family: splashyTheme.monoFont
                                 font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
@@ -798,7 +949,7 @@ PlasmoidItem {
                     Text {
                         anchors.centerIn: parent
                         visible: ctrl.bluetoothDevices.length === 0
-                        text: "Eşleştirilmiş Bluetooth aygıtı yok"
+                        text: splashyTheme.tr.cc_bt_empty || "No paired Bluetooth devices"
                         color: splashyTheme.muted
                         font.family: splashyTheme.monoFont
                         font.pixelSize: splashyTheme.baseFontSize
@@ -817,60 +968,175 @@ PlasmoidItem {
                     Rectangle {
                         implicitWidth: 64; implicitHeight: 28; radius: 8
                         color: auBackMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.38)
-                        Text { anchors.centerIn: parent; text: "‹ Geri"; color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
+                        Text { anchors.centerIn: parent; text: "‹ " + (splashyTheme.tr.common_back || "Back"); color: splashyTheme.accent; font.family: splashyTheme.monoFont; font.pixelSize: splashyTheme.baseFontSize }
                         MouseArea { id: auBackMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ccPopup.activePage = "main" }
                     }
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        text: "Ses Çıkış Aygıtları"
+                        text: splashyTheme.tr.cc_audio_sinks || "Audio Output Devices"
                         color: splashyTheme.text
                         font.family: splashyTheme.monoFont
                         font.pixelSize: splashyTheme.baseFontSize + 1
                         font.bold: true
                     }
-                    Item { implicitWidth: 56; implicitHeight: 28 }
+                    Rectangle {
+                        implicitWidth: 28; implicitHeight: 28; radius: 8
+                        color: auRefMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.38)
+                        Text { anchors.centerIn: parent; text: "↻"; color: splashyTheme.accent; font.pixelSize: 13 }
+                        MouseArea { id: auRefMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ctrl.refreshAudioSinks() }
+                    }
+                    Rectangle {
+                        implicitWidth: 28; implicitHeight: 28; radius: 8
+                        color: auSetMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.38)
+                        Kirigami.Icon { anchors.centerIn: parent; width: 15; height: 15; source: "systemsettings" }
+                        MouseArea { id: auSetMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ctrl.openKcm("kcm_pulseaudio"); root.expanded = false } }
+                    }
                 }
 
-                ListView {
+                Flickable {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    spacing: 5
-                    model: ctrl.audioSinks
+                    contentWidth: width
+                    contentHeight: audioFullCol.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
 
-                    delegate: Rectangle {
-                        required property var modelData
-                        width: ListView.view.width
-                        height: 44
-                        radius: 9
-                        color: modelData.active
-                            ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.72)
-                            : (auSinkMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.32))
+                    ColumnLayout {
+                        id: audioFullCol
+                        width: parent.width
+                        spacing: 8
 
-                        RowLayout {
-                            anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
-                            Kirigami.Icon { source: "audio-volume-high"; Layout.preferredWidth: 16; Layout.preferredHeight: 16 }
-                            Text {
-                                text: modelData.label
-                                color: splashyTheme.text
-                                font.family: splashyTheme.monoFont
-                                font.pixelSize: splashyTheme.baseFontSize
-                                font.bold: modelData.active
+                        // 1. Per-Application Volume Streams (like KDE Plasma Audio)
+                        Text {
+                            text: splashyTheme.tr.cc_app_streams || "Application Volume"
+                            color: splashyTheme.muted
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                            font.bold: true
+                        }
+
+                        Text {
+                            visible: ctrl.appStreams.length === 0
+                            text: splashyTheme.tr.cc_no_streams || "No active audio streams"
+                            color: splashyTheme.withAlpha(splashyTheme.muted, 0.75)
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                        }
+
+                        Repeater {
+                            model: ctrl.appStreams
+                            Rectangle {
+                                required property var modelData
                                 Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                visible: modelData.active
-                                text: "●"
-                                color: splashyTheme.accent
-                                font.pixelSize: 12
+                                implicitHeight: appStCol.implicitHeight + 12
+                                radius: 9
+                                color: splashyTheme.withAlpha(splashyTheme.panelHover, 0.35)
+                                ColumnLayout {
+                                    id: appStCol
+                                    anchors.fill: parent; anchors.margins: 6; spacing: 4
+                                    Text {
+                                        text: modelData.name
+                                        color: splashyTheme.text
+                                        font.family: splashyTheme.monoFont
+                                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    SplashySlider {
+                                        Layout.fillWidth: true
+                                        theme: splashyTheme
+                                        iconName: modelData.muted ? "audio-volume-muted" : "audio-volume-high"
+                                        value: modelData.volume
+                                        from: 0
+                                        to: 120
+                                        muted: modelData.muted
+                                        onMoved: newValue => ctrl.setAppStreamVolume(modelData.id, Math.round(newValue))
+                                        onIconClicked: ctrl.toggleAppStreamMute(modelData.id)
+                                    }
+                                }
                             }
                         }
 
-                        MouseArea {
-                            id: auSinkMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: ctrl.setDefaultSink(modelData.name)
+                        // 2. Output Devices (Sinks)
+                        Text {
+                            text: splashyTheme.tr.cc_output_devices || "Output Devices"
+                            color: splashyTheme.muted
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                            font.bold: true
+                        }
+
+                        Repeater {
+                            model: ctrl.audioSinks
+                            Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                implicitHeight: 40
+                                radius: 9
+                                color: modelData.active
+                                    ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.72)
+                                    : (auSinkMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.32))
+                                RowLayout {
+                                    anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
+                                    Kirigami.Icon { source: "audio-volume-high"; Layout.preferredWidth: 16; Layout.preferredHeight: 16 }
+                                    Text {
+                                        text: modelData.label
+                                        color: splashyTheme.text
+                                        font.family: splashyTheme.monoFont
+                                        font.pixelSize: splashyTheme.baseFontSize
+                                        font.bold: modelData.active
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                    }
+                                    Text { visible: modelData.active; text: "●"; color: splashyTheme.accent; font.pixelSize: 12 }
+                                }
+                                MouseArea {
+                                    id: auSinkMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: ctrl.setDefaultSink(modelData.name)
+                                }
+                            }
+                        }
+
+                        // 3. Input Devices (Microphones)
+                        Text {
+                            visible: ctrl.audioSources.length > 0
+                            text: splashyTheme.tr.cc_input_devices || "Input Devices (Mic)"
+                            color: splashyTheme.muted
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                            font.bold: true
+                        }
+
+                        Repeater {
+                            model: ctrl.audioSources
+                            Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                implicitHeight: 40
+                                radius: 9
+                                color: modelData.active
+                                    ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.72)
+                                    : (auSrcMa.containsMouse ? splashyTheme.panelHover : splashyTheme.withAlpha(splashyTheme.panelHover, 0.32))
+                                RowLayout {
+                                    anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
+                                    Kirigami.Icon { source: "audio-input-microphone"; Layout.preferredWidth: 16; Layout.preferredHeight: 16 }
+                                    Text {
+                                        text: modelData.label
+                                        color: splashyTheme.text
+                                        font.family: splashyTheme.monoFont
+                                        font.pixelSize: splashyTheme.baseFontSize
+                                        font.bold: modelData.active
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                    }
+                                    Text { visible: modelData.active; text: "●"; color: splashyTheme.accent; font.pixelSize: 12 }
+                                }
+                                MouseArea {
+                                    id: auSrcMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: ctrl.setDefaultSource(modelData.name)
+                                }
+                            }
                         }
                     }
                 }

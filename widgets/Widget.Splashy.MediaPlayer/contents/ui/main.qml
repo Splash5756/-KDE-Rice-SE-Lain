@@ -51,7 +51,7 @@ PlasmoidItem {
     fullRepresentation: Item {
         implicitWidth: 340
         implicitHeight: 118
-        visible: !(cfg.hideWhenIdle && !root.hasPlayer)
+        visible: !(cfg.hideWhenIdle && !root.hasPlayer) && !(cfg.hideWhenPaused && (!root.hasPlayer || !root.isPlaying))
 
         SplashyFrame {
             id: frame
@@ -65,6 +65,14 @@ PlasmoidItem {
             frameStyleOverride: cfg.frameStyleOverride
             overflowModeOverride: cfg.overflowModeOverride
             cornerRadiusOverride: cfg.cornerRadiusOverride
+            borderWidthOverride: cfg.borderWidthOverride
+            paddingOverride: cfg.paddingOverride
+            cornerLengthOverride: cfg.cornerLengthOverride
+            cornerThicknessOverride: cfg.cornerThicknessOverride
+            insetXOverride: cfg.insetXOverride
+            insetYOverride: cfg.insetYOverride
+            offsetXOverride: cfg.offsetXOverride
+            offsetYOverride: cfg.offsetYOverride
 
             ColumnLayout {
                 width: parent.width
@@ -113,7 +121,7 @@ PlasmoidItem {
                             font.family: lifecycle.theme.monoFont
                             font.pixelSize: lifecycle.theme.baseFontSize + 1
                             font.bold: root.hasPlayer
-                            text: root.hasPlayer ? (root.player.track || "Bilinmeyen Parça") : "wired :: sinyal yok"
+                            text: root.hasPlayer ? (root.player.track || (lifecycle.theme.tr.media_unknown_track || "Unknown Track")) : (lifecycle.theme.tr.media_no_signal || "wired :: no signal")
                         }
 
                         // Single-line eliding artist

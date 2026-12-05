@@ -43,7 +43,7 @@ PlasmoidItem {
         latitude: cfg.weatherLat
         longitude: cfg.weatherLon
         useFahrenheit: cfg.weatherFahrenheit
-        language: cfg.weatherLanguage
+        language: (!cfg.weatherLanguage || cfg.weatherLanguage === "auto") ? lifecycle.theme.resolvedLanguage : cfg.weatherLanguage
         extraArg: cfg.weatherExtraArg
     }
 
@@ -55,7 +55,7 @@ PlasmoidItem {
         return Qt.formatDateTime(root.now, fmt)
     }
 
-    readonly property string dateString: Qt.formatDateTime(root.now, cfg.dateFormat || "dd.MM.yyyy - ddd")
+    readonly property string dateString: Qt.locale(lifecycle.theme.resolvedLanguage === "tr" ? "tr_TR" : "en_US").toString(root.now, cfg.dateFormat || "dd.MM.yyyy - ddd")
 
     fullRepresentation: Item {
         implicitWidth: 280
@@ -73,6 +73,14 @@ PlasmoidItem {
             frameStyleOverride: cfg.frameStyleOverride
             overflowModeOverride: cfg.overflowModeOverride
             cornerRadiusOverride: cfg.cornerRadiusOverride
+            borderWidthOverride: cfg.borderWidthOverride
+            paddingOverride: cfg.paddingOverride
+            cornerLengthOverride: cfg.cornerLengthOverride
+            cornerThicknessOverride: cfg.cornerThicknessOverride
+            insetXOverride: cfg.insetXOverride
+            insetYOverride: cfg.insetYOverride
+            offsetXOverride: cfg.offsetXOverride
+            offsetYOverride: cfg.offsetYOverride
 
             ColumnLayout {
                 width: parent.width
@@ -116,13 +124,13 @@ PlasmoidItem {
                     font.pixelSize: lifecycle.theme.baseFontSize + 1
                     text: {
                         if (weather.loading && !weather.ok) {
-                            return "<span style='color:" + lifecycle.theme.muted + ";'>hava durumu yükleniyor...</span>"
+                            return "<span style='color:" + lifecycle.theme.muted + ";'>" + (lifecycle.theme.tr.info_weather_loading || "loading weather...") + "</span>"
                         }
                         if (!weather.ok) {
-                            return "<span style='color:" + lifecycle.theme.warning + ";'>" + (weather.errorMessage || "hava durumu yok") + "</span>"
+                            return "<span style='color:" + lifecycle.theme.warning + ";'>" + (weather.errorMessage || (lifecycle.theme.tr.info_no_weather || "Weather unavailable")) + "</span>"
                         }
                         const unit = cfg.weatherFahrenheit ? "°F" : "°C"
-                        const wUnit = cfg.weatherFahrenheit ? "mph" : "km/s"
+                        const wUnit = cfg.weatherFahrenheit ? (lifecycle.theme.tr.info_wind_mph || "mph") : (lifecycle.theme.tr.info_wind_kmh || "km/h")
                         return lifecycle.theme.renderHtml(
                             lifecycle.theme.widgetTemplate(root.widgetId, "weatherHtml", "<span style='color:{{muted}};'>{{symbol}} {{temp}} · {{condition}} · {{wind}}</span>"),
                             {

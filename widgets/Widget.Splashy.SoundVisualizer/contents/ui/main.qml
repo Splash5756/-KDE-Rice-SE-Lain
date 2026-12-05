@@ -1,6 +1,7 @@
 import QtQuick
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.private.mpris as Mpris
 import "splashy"
 
 PlasmoidItem {
@@ -22,6 +23,12 @@ PlasmoidItem {
         widgetVisible: root.visible
     }
 
+    Mpris.Mpris2Model {
+        id: mprisModel
+    }
+
+    readonly property bool hasMediaPlayer: mprisModel.currentPlayer !== null && mprisModel.currentPlayer !== undefined
+
     SplashyAudioVis {
         id: vis
         active: lifecycle.active
@@ -40,7 +47,7 @@ PlasmoidItem {
     fullRepresentation: Item {
         implicitWidth: 340
         implicitHeight: 96
-        visible: !(cfg.hideWhenSilent && vis.silent)
+        visible: !cfg.hideWhenSilent || !vis.silent || (cfg.keepVisibleWithMedia && root.hasMediaPlayer)
 
         SplashyFrame {
             id: frame
@@ -54,6 +61,14 @@ PlasmoidItem {
             frameStyleOverride: cfg.frameStyleOverride
             overflowModeOverride: cfg.overflowModeOverride
             cornerRadiusOverride: cfg.cornerRadiusOverride
+            borderWidthOverride: cfg.borderWidthOverride
+            paddingOverride: cfg.paddingOverride
+            cornerLengthOverride: cfg.cornerLengthOverride
+            cornerThicknessOverride: cfg.cornerThicknessOverride
+            insetXOverride: cfg.insetXOverride
+            insetYOverride: cfg.insetYOverride
+            offsetXOverride: cfg.offsetXOverride
+            offsetYOverride: cfg.offsetYOverride
 
             Canvas {
                 id: spectrum

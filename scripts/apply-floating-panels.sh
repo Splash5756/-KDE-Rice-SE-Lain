@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Creates 3 independent, floating, fit-content KDE Plasma 6 panels pinned to the TOP
-# with Dodge Windows ("Pencerelerden kaçın") enabled:
-#   Left   -> Panel.Splashy.InfoIsland   (Notifications + Clock/Date + Weather)
+# with Dodge Windows mode enabled:
+#   Left   -> Panel.Splashy.InfoIsland (Notifications + Clock/Date + Weather) + Panel.Splashy.Workspaces (Removable Virtual Desktops)
 #   Center -> Panel.Splashy.AppsIsland   (Start Menu + Applications Dock)
 #   Right  -> System Tray (hidden-apps arrow ^ + app icons) + Panel.Splashy.SystemIsland (Control Center)
 
@@ -30,9 +30,10 @@ function makeIsland(align) {
     return p;
 }
 
-// 1. TOP-LEFT FLOATING PANEL: Notifications + Clock/Date + Weather
+// 1. TOP-LEFT FLOATING PANEL: Notifications + Clock/Date + Weather + Removable Virtual Desktops
 var leftPanel = makeIsland("left");
 leftPanel.addWidget("Panel.Splashy.InfoIsland");
+leftPanel.addWidget("Panel.Splashy.Workspaces");
 
 // 2. TOP-CENTER FLOATING PANEL: Start Menu + Applications Dock
 var centerPanel = makeIsland("center");
@@ -55,4 +56,4 @@ rightPanel.addWidget("Panel.Splashy.SystemIsland");
 EOF
 
 "$QDBUS" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$PLASMA_JS"
-echo "[layout] Üstte 3 bağımsız yüzen panel (Pencerelerden Kaçın / dodgewindows modu) oluşturuldu!"
+echo "[layout] Created 3 floating top panel islands (Dodge Windows mode enabled)!"

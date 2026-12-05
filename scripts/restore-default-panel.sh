@@ -29,4 +29,4 @@ panel.addWidget("org.kde.plasma.showdesktop");
 EOF
 
 "$QDBUS" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$PLASMA_JS"
-echo "[layout] Varsayılan KDE Plasma 6 alt paneli geri yüklendi!"
+echo "[layout] Restored default KDE Plasma 6 bottom panel!"

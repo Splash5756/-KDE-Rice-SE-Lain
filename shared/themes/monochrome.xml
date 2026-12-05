@@ -27,4 +27,8 @@
   </typography>
   <frame style="box" borderWidth="1" cornerRadius="0" padding="12" backgroundOpacity="0.0" showTitle="true" showFooter="true"/>
   <charts barStyle="line" barHeight="5" barSegments="10" lineWidth="1.5" fillArea="true" pieInnerRatio="0.52" showGrid="true"/>
+  <panel background="#1a1b20" backgroundBottom="#0e0f12" backgroundOpacity="0.86" hoverColor="#2c2e36" activeColor="#454854" borderColor="#7a8090" borderWidth="0" cornerRadius="12" glossOpacity="0.0" paddingX="12" paddingY="6" separatorColor="#343740"/>
+  <runner background="#17181d" backgroundBottom="#0c0d10" borderColor="#a0a6b8" accent="#f8f8fc" backgroundOpacity="0.92" cornerRadius="14" borderWidth="1" prompt="mono@wired:~$"/>
+  <workspaces activeColor="#ffffff" inactiveColor="#7a8090" underlineColor="#ffffff" showBox="false" underlineWidth="12"/>
+  <wired gradTop="#f8f8fc" gradMid="#c4c8d4" gradBot="#8e92a2" haloHi="#6c707e" haloLo="#484b56" accent="#e0e4ee"/>
 </splashy-theme>

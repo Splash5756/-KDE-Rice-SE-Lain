@@ -1,7 +1,10 @@
 #include "SplashySystemControl.h"
+#include "SplashyThemeEngine.h"
 
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QDBusMessage>
+#include <QDBusVariant>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -121,11 +124,19 @@ void SplashySystemControl::readAudio() {
 
     const QString muteOut = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-sink-mute"), QStringLiteral("@DEFAULT_SINK@")});
     m_muted = muteOut.contains(QStringLiteral("yes"), Qt::CaseInsensitive);
+
+    const QString mVol = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-source-volume"), QStringLiteral("@DEFAULT_SOURCE@")});
+    const auto mm = pctRe.match(mVol);
+    if (mm.hasMatch()) m_micVolume = qBound(0, mm.captured(1).toInt(), 150);
+
+    const QString mMute = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-source-mute"), QStringLiteral("@DEFAULT_SOURCE@")});
+    m_micMuted = mMute.contains(QStringLiteral("yes"), Qt::CaseInsensitive);
 }
 
 void SplashySystemControl::readNetworkAndBt() {
     const QString radio = runQuick(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi")});
     m_wifiEnabled = (radio == QStringLiteral("enabled"));
+    m_wifiIp.clear();
     if (m_wifiEnabled) {
         const QString act = runQuick(QStringLiteral("nmcli"), {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("ACTIVE,SSID"), QStringLiteral("dev"), QStringLiteral("wifi")});
         m_wifiName.clear();
@@ -135,12 +146,27 @@ void SplashySystemControl::readNetworkAndBt() {
                 break;
             }
         }
+        if (!m_wifiName.isEmpty()) {
+            const QString ipOut = runQuick(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("IP4.ADDRESS"), QStringLiteral("con"), QStringLiteral("show"), m_wifiName});
+            m_wifiIp = ipOut.section('\n', 0, 0).section('/', 0, 0).trimmed();
+        }
     } else {
         m_wifiName.clear();
     }
 
     const QString bt = runQuick(QStringLiteral("bluetoothctl"), {QStringLiteral("show")});
     m_bluetoothEnabled = bt.contains(QStringLiteral("Powered: yes"));
+
+    // Read KWin Night Light status (lightweight D-Bus property check)
+    QDBusInterface nlIface(
+        QStringLiteral("org.kde.KWin.NightLight"),
+        QStringLiteral("/org/kde/KWin/NightLight"),
+        QStringLiteral("org.kde.KWin.NightLight"),
+        QDBusConnection::sessionBus());
+    if (nlIface.isValid()) {
+        const QVariant running = nlIface.property("running");
+        if (running.isValid()) m_nightLightEnabled = running.toBool();
+    }
 }
 
 void SplashySystemControl::readPowerProfile() {
@@ -158,6 +184,19 @@ void SplashySystemControl::setVolume(int percent) {
 void SplashySystemControl::toggleMute() {
     m_muted = !m_muted;
     QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-sink-mute"), QStringLiteral("@DEFAULT_SINK@"), QStringLiteral("toggle")});
+    emit updated();
+}
+
+void SplashySystemControl::setMicVolume(int percent) {
+    const int v = qBound(0, percent, 150);
+    m_micVolume = v;
+    QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-source-volume"), QStringLiteral("@DEFAULT_SOURCE@"), QString::number(v) + QStringLiteral("%")});
+    emit updated();
+}
+
+void SplashySystemControl::toggleMicMute() {
+    m_micMuted = !m_micMuted;
+    QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-source-mute"), QStringLiteral("@DEFAULT_SOURCE@"), QStringLiteral("toggle")});
     emit updated();
 }
 
@@ -195,6 +234,48 @@ void SplashySystemControl::toggleBluetooth() {
     const bool next = !m_bluetoothEnabled;
     m_bluetoothEnabled = next;
     QProcess::startDetached(QStringLiteral("bluetoothctl"), {QStringLiteral("power"), next ? QStringLiteral("on") : QStringLiteral("off")});
+    emit updated();
+}
+
+void SplashySystemControl::toggleNightLight() {
+    const bool next = !m_nightLightEnabled;
+    m_nightLightEnabled = next;
+    // Toggle via kwinrc NightColor Active + notify KWin D-Bus
+    QString kw = QStandardPaths::findExecutable(QStringLiteral("kwriteconfig6"));
+    if (!kw.isEmpty()) {
+        QProcess::execute(kw, {QStringLiteral("--file"), QStringLiteral("kwinrc"),
+                               QStringLiteral("--group"), QStringLiteral("NightColor"),
+                               QStringLiteral("--key"), QStringLiteral("Active"),
+                               next ? QStringLiteral("true") : QStringLiteral("false")});
+        QProcess::execute(kw, {QStringLiteral("--file"), QStringLiteral("kwinrc"),
+                               QStringLiteral("--group"), QStringLiteral("NightColor"),
+                               QStringLiteral("--key"), QStringLiteral("Mode"),
+                               QStringLiteral("Constant")});
+    }
+    QDBusInterface kwin(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"), QDBusConnection::sessionBus());
+    if (kwin.isValid()) kwin.asyncCall(QStringLiteral("reconfigure"));
+    emit updated();
+}
+
+void SplashySystemControl::toggleDnd() {
+    QDBusInterface notif(
+        QStringLiteral("org.freedesktop.Notifications"),
+        QStringLiteral("/org/freedesktop/Notifications"),
+        QStringLiteral("org.freedesktop.Notifications"),
+        QDBusConnection::sessionBus());
+    if (!m_dndEnabled) {
+        m_dndEnabled = true;
+        if (notif.isValid()) {
+            const auto rep = notif.call(QStringLiteral("Inhibit"), QStringLiteral("Splashy Control Center"), QStringLiteral("Do Not Disturb"), QVariantMap{});
+            if (rep.arguments().size() > 0) m_dndCookie = rep.arguments().first().toUInt();
+        }
+    } else {
+        m_dndEnabled = false;
+        if (notif.isValid() && m_dndCookie > 0) {
+            notif.asyncCall(QStringLiteral("UnInhibit"), m_dndCookie);
+            m_dndCookie = 0;
+        }
+    }
     emit updated();
 }
 
@@ -239,12 +320,14 @@ void SplashySystemControl::connectWifi(const QString &ssid, const QString &passw
     if (!password.isEmpty()) {
         args << QStringLiteral("password") << password;
     }
-    m_actionStatus = QStringLiteral("Bağlanılıyor: ") + ssid;
+    m_actionStatus = SplashyThemeEngine::translate(QStringLiteral("cc_status_connecting"), QStringLiteral("Connecting: ")) + ssid;
     emit listsUpdated();
 
     auto *proc = new QProcess(this);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this, proc, ssid](int code, QProcess::ExitStatus) {
-        m_actionStatus = (code == 0) ? (QStringLiteral("Bağlandı: ") + ssid) : QStringLiteral("Bağlanamadı (şifre gerekebilir)");
+        m_actionStatus = (code == 0)
+            ? (SplashyThemeEngine::translate(QStringLiteral("cc_status_connected"), QStringLiteral("Connected: ")) + ssid)
+            : SplashyThemeEngine::translate(QStringLiteral("cc_status_failed"), QStringLiteral("Connection failed (password may be required)"));
         refreshNow();
         scanWifi();
         proc->deleteLater();
@@ -262,6 +345,24 @@ void SplashySystemControl::disconnectWifi() {
         }
     }
     QTimer::singleShot(600, this, [this]() { refreshNow(); scanWifi(); });
+}
+
+void SplashySystemControl::forgetWifi(const QString &ssid) {
+    if (ssid.trimmed().isEmpty()) return;
+    QProcess::startDetached(QStringLiteral("nmcli"), {QStringLiteral("connection"), QStringLiteral("delete"), ssid});
+    QTimer::singleShot(600, this, [this]() { refreshNow(); scanWifi(); });
+}
+
+void SplashySystemControl::scanBluetooth() {
+    m_actionStatus = SplashyThemeEngine::translate(QStringLiteral("cc_bt_scanning"), QStringLiteral("Scanning nearby devices..."));
+    emit listsUpdated();
+    auto *proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this, proc](int, QProcess::ExitStatus) {
+        m_actionStatus.clear();
+        refreshBluetoothDevices();
+        proc->deleteLater();
+    });
+    proc->start(QStringLiteral("bluetoothctl"), {QStringLiteral("--timeout"), QStringLiteral("6"), QStringLiteral("scan"), QStringLiteral("on")});
 }
 
 void SplashySystemControl::refreshBluetoothDevices() {
@@ -287,7 +388,9 @@ void SplashySystemControl::refreshBluetoothDevices() {
 void SplashySystemControl::toggleBluetoothDevice(const QString &mac, bool connected) {
     if (mac.isEmpty()) return;
     const QString verb = connected ? QStringLiteral("disconnect") : QStringLiteral("connect");
-    m_actionStatus = connected ? QStringLiteral("Bağlantı kesiliyor...") : QStringLiteral("Bağlanılıyor...");
+    m_actionStatus = connected
+        ? SplashyThemeEngine::translate(QStringLiteral("cc_status_disconnecting"), QStringLiteral("Disconnecting..."))
+        : SplashyThemeEngine::translate(QStringLiteral("cc_status_bt_connecting"), QStringLiteral("Connecting..."));
     emit listsUpdated();
     auto *proc = new QProcess(this);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this, proc](int, QProcess::ExitStatus) {
@@ -325,6 +428,65 @@ void SplashySystemControl::refreshAudioSinks() {
     }
     flush();
     m_audioSinks = list;
+
+    // Input Sources (Microphones, excluding .monitor loopbacks)
+    const QString defSrc = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-default-source")}, 600);
+    const QString rawSrc = runQuick(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sources")}, 1000);
+    QVariantList srcList;
+    QString sName, sDesc;
+    auto flushSrc = [&]() {
+        if (sName.isEmpty() || sName.endsWith(QStringLiteral(".monitor"))) { sName.clear(); sDesc.clear(); return; }
+        QVariantMap m;
+        m[QStringLiteral("name")] = sName;
+        m[QStringLiteral("label")] = sDesc.isEmpty() ? sName : sDesc;
+        m[QStringLiteral("active")] = (sName == defSrc);
+        srcList.append(m);
+        sName.clear(); sDesc.clear();
+    };
+    for (const QString &line : rawSrc.split('\n')) {
+        const QString t = line.trimmed();
+        if (t.startsWith(QStringLiteral("Source #"))) flushSrc();
+        else if (t.startsWith(QStringLiteral("Name:"))) sName = t.mid(5).trimmed();
+        else if (t.startsWith(QStringLiteral("Description:"))) sDesc = t.mid(12).trimmed();
+    }
+    flushSrc();
+    m_audioSources = srcList;
+
+    // Per-Application Volume Streams (pactl list sink-inputs)
+    const QString rawIn = runQuick(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sink-inputs")}, 1000);
+    QVariantList streams;
+    static const QRegularExpression pctRe(QStringLiteral("(\\d+)%"));
+    int curId = -1;
+    int curVol = 100;
+    bool curMuted = false;
+    QString curApp;
+    auto flushApp = [&]() {
+        if (curId < 0) return;
+        QVariantMap m;
+        m[QStringLiteral("id")] = curId;
+        m[QStringLiteral("name")] = curApp.isEmpty() ? (QStringLiteral("Stream #") + QString::number(curId)) : curApp;
+        m[QStringLiteral("volume")] = curVol;
+        m[QStringLiteral("muted")] = curMuted;
+        streams.append(m);
+        curId = -1; curVol = 100; curMuted = false; curApp.clear();
+    };
+    for (const QString &line : rawIn.split('\n')) {
+        const QString t = line.trimmed();
+        if (t.startsWith(QStringLiteral("Sink Input #"))) {
+            flushApp();
+            curId = t.mid(12).toInt();
+        } else if (t.startsWith(QStringLiteral("Mute:"))) {
+            curMuted = t.contains(QStringLiteral("yes"), Qt::CaseInsensitive);
+        } else if (t.startsWith(QStringLiteral("Volume:"))) {
+            const auto m = pctRe.match(t);
+            if (m.hasMatch()) curVol = qBound(0, m.captured(1).toInt(), 150);
+        } else if (t.startsWith(QStringLiteral("application.name ="))) {
+            curApp = t.section('=', 1).trimmed().remove('"');
+        }
+    }
+    flushApp();
+    m_appStreams = streams;
+
     emit listsUpdated();
 }
 
@@ -332,6 +494,45 @@ void SplashySystemControl::setDefaultSink(const QString &sinkName) {
     if (sinkName.isEmpty()) return;
     QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-default-sink"), sinkName});
     QTimer::singleShot(250, this, [this]() { refreshNow(); refreshAudioSinks(); });
+}
+
+void SplashySystemControl::setDefaultSource(const QString &sourceName) {
+    if (sourceName.isEmpty()) return;
+    QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-default-source"), sourceName});
+    QTimer::singleShot(250, this, [this]() { refreshNow(); refreshAudioSinks(); });
+}
+
+void SplashySystemControl::setAppStreamVolume(int streamId, int percent) {
+    if (streamId < 0) return;
+    const int v = qBound(0, percent, 150);
+    QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-sink-input-volume"), QString::number(streamId), QString::number(v) + QStringLiteral("%")});
+    for (QVariant &item : m_appStreams) {
+        QVariantMap m = item.toMap();
+        if (m.value(QStringLiteral("id")).toInt() == streamId) {
+            m[QStringLiteral("volume")] = v;
+            item = m;
+            break;
+        }
+    }
+    emit listsUpdated();
+}
+
+void SplashySystemControl::toggleAppStreamMute(int streamId) {
+    if (streamId < 0) return;
+    QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-sink-input-mute"), QString::number(streamId), QStringLiteral("toggle")});
+    QTimer::singleShot(180, this, [this]() { refreshAudioSinks(); });
+}
+
+void SplashySystemControl::openKcm(const QString &kcmModule) {
+    if (kcmModule.isEmpty()) QProcess::startDetached(QStringLiteral("systemsettings"), {});
+    else QProcess::startDetached(QStringLiteral("systemsettings"), {kcmModule});
+}
+
+void SplashySystemControl::toggleSafeEditMode() {
+    const QString script = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/splashy/scripts/toggle-edit-mode.sh");
+    if (QFile::exists(script)) {
+        QProcess::startDetached(QStringLiteral("bash"), {script});
+    }
 }
 
 void SplashySystemControl::cyclePowerProfile() {
@@ -369,6 +570,55 @@ void SplashySystemControl::launchThemeManager() {
 
 void SplashySystemControl::openUserSettings() {
     QProcess::startDetached(QStringLiteral("systemsettings"), {QStringLiteral("kcm_users")});
+}
+
+void SplashySystemControl::switchVirtualDesktop(int desktopNumber, const QString &desktopId) {
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    // On Wayland KWin uses UUID strings on org.kde.KWin.VirtualDesktopManager.current
+    if (!desktopId.isEmpty() && desktopId.contains('-')) {
+        QDBusMessage setMsg = QDBusMessage::createMethodCall(
+            QStringLiteral("org.kde.KWin"),
+            QStringLiteral("/VirtualDesktopManager"),
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("Set"));
+        setMsg << QStringLiteral("org.kde.KWin.VirtualDesktopManager")
+               << QStringLiteral("current")
+               << QVariant::fromValue(QDBusVariant(desktopId));
+        bus.asyncCall(setMsg);
+        return;
+    }
+    // 1-based desktop index works universally on both KWin Wayland & X11
+    if (desktopNumber >= 1) {
+        QDBusMessage msg = QDBusMessage::createMethodCall(
+            QStringLiteral("org.kde.KWin"),
+            QStringLiteral("/KWin"),
+            QStringLiteral("org.kde.KWin"),
+            QStringLiteral("setCurrentDesktop"));
+        msg << desktopNumber;
+        bus.asyncCall(msg);
+    }
+}
+
+void SplashySystemControl::createVirtualDesktop(int position, const QString &name) {
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.KWin"),
+        QStringLiteral("/VirtualDesktopManager"),
+        QStringLiteral("org.kde.KWin.VirtualDesktopManager"),
+        QStringLiteral("createDesktop"));
+    const uint pos = position >= 0 ? static_cast<uint>(position) : 99u;
+    msg << pos << name;
+    QDBusConnection::sessionBus().asyncCall(msg);
+}
+
+void SplashySystemControl::removeVirtualDesktop(const QString &desktopId) {
+    if (desktopId.isEmpty()) return;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.KWin"),
+        QStringLiteral("/VirtualDesktopManager"),
+        QStringLiteral("org.kde.KWin.VirtualDesktopManager"),
+        QStringLiteral("removeDesktop"));
+    msg << desktopId;
+    QDBusConnection::sessionBus().asyncCall(msg);
 }
 
 void SplashySystemControl::refreshUserInfo() {
@@ -440,14 +690,14 @@ void SplashySystemControl::reloadApps() {
     };
 
     auto mapCategory = [](const QString &raw) -> QString {
-        if (raw.contains(QStringLiteral("Game"))) return QStringLiteral("Oyun");
-        if (raw.contains(QStringLiteral("Development"))) return QStringLiteral("Geliştirme");
-        if (raw.contains(QStringLiteral("Network"))) return QStringLiteral("İnternet");
-        if (raw.contains(QStringLiteral("Audio")) || raw.contains(QStringLiteral("Video")) || raw.contains(QStringLiteral("Multimedia"))) return QStringLiteral("Medya");
-        if (raw.contains(QStringLiteral("Graphics"))) return QStringLiteral("Grafik");
-        if (raw.contains(QStringLiteral("Office"))) return QStringLiteral("Ofis");
-        if (raw.contains(QStringLiteral("System")) || raw.contains(QStringLiteral("Settings"))) return QStringLiteral("Sistem");
-        return QStringLiteral("Araçlar");
+        if (raw.contains(QStringLiteral("Game"))) return QStringLiteral("games");
+        if (raw.contains(QStringLiteral("Development"))) return QStringLiteral("development");
+        if (raw.contains(QStringLiteral("Network"))) return QStringLiteral("internet");
+        if (raw.contains(QStringLiteral("Audio")) || raw.contains(QStringLiteral("Video")) || raw.contains(QStringLiteral("Multimedia"))) return QStringLiteral("media");
+        if (raw.contains(QStringLiteral("Graphics"))) return QStringLiteral("graphics");
+        if (raw.contains(QStringLiteral("Office"))) return QStringLiteral("office");
+        if (raw.contains(QStringLiteral("System")) || raw.contains(QStringLiteral("Settings"))) return QStringLiteral("system");
+        return QStringLiteral("utilities");
     };
 
     for (const QString &dirPath : dirs) {
@@ -502,16 +752,21 @@ void SplashySystemControl::reloadApps() {
     });
 
     m_allApps = apps;
-    m_categories = {QStringLiteral("Tümü")};
-    QStringList sortedCats = catSet.values();
-    sortedCats.sort();
-    m_categories.append(sortedCats);
+    m_categories = {QStringLiteral("all")};
+    const QStringList order = {
+        QStringLiteral("utilities"), QStringLiteral("development"), QStringLiteral("graphics"),
+        QStringLiteral("media"), QStringLiteral("office"), QStringLiteral("games"),
+        QStringLiteral("system"), QStringLiteral("internet")
+    };
+    for (const QString &c : order) {
+        if (catSet.contains(c)) m_categories.append(c);
+    }
     emit appsChanged();
 }
 
 QVariantList SplashySystemControl::filterApps(const QString &query, const QString &category) const {
     const QString q = query.trimmed().toLower();
-    const bool allCat = category.isEmpty() || category == QStringLiteral("Tümü");
+    const bool allCat = category.isEmpty() || category == QStringLiteral("all") || category == QStringLiteral("Tümü");
     QVariantList out;
     for (const QVariant &v : m_allApps) {
         const QVariantMap m = v.toMap();
