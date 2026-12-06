@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QElapsedTimer>
+#include <QMap>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -135,8 +137,13 @@ signals:
     void listsUpdated();
     void userChanged();
 
+private slots:
+    void onDbusBrightnessChanged(const QString &displayName, int brightness, const QString &client, const QString &context);
+    void onDbusDisplaysChanged(const QString &displayName);
+
 private:
     void detectBacklight();
+    void refreshBrightnessDisplays();
     void readBattery();
     void readBrightness();
     void readAudio();
@@ -155,6 +162,11 @@ private:
     int m_brightness = 100;
     QString m_backlightDir;
     int m_backlightMax = 100;
+    QMap<QString, int> m_dbusDisplayMax;
+    QString m_primaryBrightnessDisplay;
+    QElapsedTimer m_lastBrightnessWrite;
+    QElapsedTimer m_lastPowerdevilHeal;
+    QElapsedTimer m_lastAudioWrite;
 
     bool m_wifiEnabled = true;
     QString m_wifiName;

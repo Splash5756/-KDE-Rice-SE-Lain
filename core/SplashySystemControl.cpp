@@ -1,9 +1,13 @@
 #include "SplashySystemControl.h"
 #include "SplashyThemeEngine.h"
 
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
+#include <QDBusReply>
 #include <QDBusVariant>
 #include <QDir>
 #include <QFile>
@@ -30,6 +34,7 @@ QString runQuick(const QString &prog, const QStringList &args, int timeoutMs = 4
     p.start(prog, args);
     if (!p.waitForFinished(timeoutMs)) {
         p.kill();
+        p.waitForFinished(100);
         return {};
     }
     return QString::fromUtf8(p.readAllStandardOutput()).trimmed();
@@ -39,6 +44,26 @@ QString runQuick(const QString &prog, const QStringList &args, int timeoutMs = 4
 SplashySystemControl::SplashySystemControl(QObject *parent)
     : QObject(parent) {
     detectBacklight();
+    refreshBrightnessDisplays();
+
+    // Subscribe to KDE Plasma 6.2+ org.kde.ScreenBrightness live D-Bus signals
+    // (handles Fn+Brightness keys AND display re-enumeration after suspend/resume!)
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    bus.connect(QStringLiteral("org.kde.ScreenBrightness"),
+                QStringLiteral("/org/kde/ScreenBrightness"),
+                QStringLiteral("org.kde.ScreenBrightness"),
+                QStringLiteral("BrightnessChanged"),
+                this, SLOT(onDbusBrightnessChanged(QString,int,QString,QString)));
+    bus.connect(QStringLiteral("org.kde.ScreenBrightness"),
+                QStringLiteral("/org/kde/ScreenBrightness"),
+                QStringLiteral("org.kde.ScreenBrightness"),
+                QStringLiteral("DisplayAdded"),
+                this, SLOT(onDbusDisplaysChanged(QString)));
+    bus.connect(QStringLiteral("org.kde.ScreenBrightness"),
+                QStringLiteral("/org/kde/ScreenBrightness"),
+                QStringLiteral("org.kde.ScreenBrightness"),
+                QStringLiteral("DisplayRemoved"),
+                this, SLOT(onDbusDisplaysChanged(QString)));
 
     QDir psDir(QStringLiteral("/sys/class/power_supply"));
     for (const QString &e : psDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
@@ -73,6 +98,81 @@ void SplashySystemControl::detectBacklight() {
             m_brightnessAvailable = true;
         }
     }
+}
+
+void SplashySystemControl::refreshBrightnessDisplays() {
+    m_dbusDisplayMax.clear();
+    m_primaryBrightnessDisplay.clear();
+
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    QDBusMessage getNames = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.ScreenBrightness"),
+        QStringLiteral("/org/kde/ScreenBrightness"),
+        QStringLiteral("org.freedesktop.DBus.Properties"),
+        QStringLiteral("Get"));
+    getNames << QStringLiteral("org.kde.ScreenBrightness") << QStringLiteral("DisplaysDBusNames");
+    const QDBusMessage rep = bus.call(getNames, QDBus::Block, 300);
+    if (rep.type() != QDBusMessage::ReplyMessage || rep.arguments().isEmpty()) {
+        return;
+    }
+
+    const QVariant v = rep.arguments().first();
+    const QStringList names = v.canConvert<QDBusVariant>()
+        ? v.value<QDBusVariant>().variant().toStringList()
+        : v.toStringList();
+
+    for (const QString &disp : names) {
+        if (disp.isEmpty()) continue;
+        QDBusMessage getAll = QDBusMessage::createMethodCall(
+            QStringLiteral("org.kde.ScreenBrightness"),
+            QStringLiteral("/org/kde/ScreenBrightness/") + disp,
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("GetAll"));
+        getAll << QStringLiteral("org.kde.ScreenBrightness.Display");
+        const QDBusMessage dRep = bus.call(getAll, QDBus::Block, 300);
+        if (dRep.type() != QDBusMessage::ReplyMessage || dRep.arguments().isEmpty()) continue;
+
+        QVariantMap props;
+        const QVariant arg0 = dRep.arguments().first();
+        if (arg0.canConvert<QDBusArgument>()) {
+            arg0.value<QDBusArgument>() >> props;
+        } else {
+            props = arg0.toMap();
+        }
+        const int maxB = props.value(QStringLiteral("MaxBrightness")).toInt();
+        const int curB = props.value(QStringLiteral("Brightness")).toInt();
+        const bool isInternal = props.value(QStringLiteral("IsInternal")).toBool();
+        if (maxB > 0) {
+            m_dbusDisplayMax.insert(disp, maxB);
+            m_brightnessAvailable = true;
+            if (m_primaryBrightnessDisplay.isEmpty() || isInternal) {
+                m_primaryBrightnessDisplay = disp;
+                if (!m_lastBrightnessWrite.isValid() || m_lastBrightnessWrite.elapsed() >= 900) {
+                    m_brightness = qBound(0, int(qRound(100.0 * curB / maxB)), 100);
+                }
+            }
+        }
+    }
+}
+
+void SplashySystemControl::onDbusBrightnessChanged(const QString &displayName, int brightness, const QString &, const QString &) {
+    if (m_lastBrightnessWrite.isValid() && m_lastBrightnessWrite.elapsed() < 500) return;
+    if (!m_dbusDisplayMax.contains(displayName)) {
+        refreshBrightnessDisplays();
+    }
+    const int maxB = m_dbusDisplayMax.value(displayName, 0);
+    if (maxB > 0 && (displayName == m_primaryBrightnessDisplay || m_primaryBrightnessDisplay.isEmpty())) {
+        const int pct = qBound(0, int(qRound(100.0 * brightness / maxB)), 100);
+        if (pct != m_brightness) {
+            m_brightness = pct;
+            emit updated();
+        }
+    }
+}
+
+void SplashySystemControl::onDbusDisplaysChanged(const QString &) {
+    refreshBrightnessDisplays();
+    emit updated();
 }
 
 void SplashySystemControl::setActive(bool a) {
@@ -111,12 +211,44 @@ void SplashySystemControl::readBattery() {
 }
 
 void SplashySystemControl::readBrightness() {
+    // Grace window right after user moves the slider so stale polls never snap the thumb back
+    if (m_lastBrightnessWrite.isValid() && m_lastBrightnessWrite.elapsed() < 900) return;
+
+    // 1. Prefer KDE Plasma 6.2+ org.kde.ScreenBrightness (covers internal + external monitors & suspend/resume!)
+    if (m_dbusDisplayMax.isEmpty()) {
+        refreshBrightnessDisplays();
+    }
+    if (!m_primaryBrightnessDisplay.isEmpty()) {
+        const int maxB = m_dbusDisplayMax.value(m_primaryBrightnessDisplay, 0);
+        if (maxB > 0) {
+            QDBusMessage getCur = QDBusMessage::createMethodCall(
+                QStringLiteral("org.kde.ScreenBrightness"),
+                QStringLiteral("/org/kde/ScreenBrightness/") + m_primaryBrightnessDisplay,
+                QStringLiteral("org.freedesktop.DBus.Properties"),
+                QStringLiteral("Get"));
+            getCur << QStringLiteral("org.kde.ScreenBrightness.Display") << QStringLiteral("Brightness");
+            const QDBusMessage rep = QDBusConnection::sessionBus().call(getCur, QDBus::Block, 250);
+            if (rep.type() == QDBusMessage::ReplyMessage && !rep.arguments().isEmpty()) {
+                const QVariant v = rep.arguments().first();
+                const int curB = v.canConvert<QDBusVariant>() ? v.value<QDBusVariant>().variant().toInt() : v.toInt();
+                m_brightness = qBound(0, int(qRound(100.0 * curB / maxB)), 100);
+                return;
+            }
+            // Display object disappeared (e.g. suspend/resume re-enumeration) -> re-discover!
+            refreshBrightnessDisplays();
+            if (!m_primaryBrightnessDisplay.isEmpty()) return;
+        }
+    }
+
+    // 2. Fallback to sysfs backlight
     if (!m_brightnessAvailable || m_backlightDir.isEmpty()) return;
     const int cur = readSmallFile(m_backlightDir + QStringLiteral("/brightness")).toInt();
     m_brightness = qBound(0, int(qRound(100.0 * cur / m_backlightMax)), 100);
 }
 
 void SplashySystemControl::readAudio() {
+    if (m_lastAudioWrite.isValid() && m_lastAudioWrite.elapsed() < 800) return;
+
     const QString volOut = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-sink-volume"), QStringLiteral("@DEFAULT_SINK@")});
     static const QRegularExpression pctRe(QStringLiteral("(\\d+)%"));
     const auto m = pctRe.match(volOut);
@@ -177,12 +309,14 @@ void SplashySystemControl::readPowerProfile() {
 void SplashySystemControl::setVolume(int percent) {
     const int v = qBound(0, percent, 150);
     m_volume = v;
+    m_lastAudioWrite.restart();
     QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-sink-volume"), QStringLiteral("@DEFAULT_SINK@"), QString::number(v) + QStringLiteral("%")});
     emit updated();
 }
 
 void SplashySystemControl::toggleMute() {
     m_muted = !m_muted;
+    m_lastAudioWrite.restart();
     QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-sink-mute"), QStringLiteral("@DEFAULT_SINK@"), QStringLiteral("toggle")});
     emit updated();
 }
@@ -190,12 +324,14 @@ void SplashySystemControl::toggleMute() {
 void SplashySystemControl::setMicVolume(int percent) {
     const int v = qBound(0, percent, 150);
     m_micVolume = v;
+    m_lastAudioWrite.restart();
     QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-source-volume"), QStringLiteral("@DEFAULT_SOURCE@"), QString::number(v) + QStringLiteral("%")});
     emit updated();
 }
 
 void SplashySystemControl::toggleMicMute() {
     m_micMuted = !m_micMuted;
+    m_lastAudioWrite.restart();
     QProcess::startDetached(QStringLiteral("pactl"), {QStringLiteral("set-source-mute"), QStringLiteral("@DEFAULT_SOURCE@"), QStringLiteral("toggle")});
     emit updated();
 }
@@ -203,20 +339,87 @@ void SplashySystemControl::toggleMicMute() {
 void SplashySystemControl::setBrightness(int percent) {
     const int v = qBound(5, percent, 100);
     m_brightness = v;
-    // Prefer KDE Solid PowerManagement D-Bus (works without root or udev rules!)
-    QDBusInterface iface(
+    m_lastBrightnessWrite.restart();
+
+    QDBusConnection bus = QDBusConnection::sessionBus();
+
+    // 1. Official KDE Plasma 6.2+ org.kde.ScreenBrightness API (non-blocking, multi-display & resume-safe!)
+    if (m_dbusDisplayMax.isEmpty()) {
+        refreshBrightnessDisplays();
+    }
+    if (!m_dbusDisplayMax.isEmpty()) {
+        for (auto it = m_dbusDisplayMax.cbegin(); it != m_dbusDisplayMax.cend(); ++it) {
+            const int target = qBound(1, int(qRound(double(v) * it.value() / 100.0)), it.value());
+            QDBusMessage msg = QDBusMessage::createMethodCall(
+                QStringLiteral("org.kde.ScreenBrightness"),
+                QStringLiteral("/org/kde/ScreenBrightness/") + it.key(),
+                QStringLiteral("org.kde.ScreenBrightness.Display"),
+                QStringLiteral("SetBrightness"));
+            msg << target << uint(1); // flags=1 suppresses OSD spam while dragging
+            auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
+            connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, v](QDBusPendingCallWatcher *w) {
+                const bool failed = w->isError();
+                w->deleteLater();
+                if (failed) {
+                    // Display object changed (e.g. after sleep/resume) -> re-discover & retry once
+                    refreshBrightnessDisplays();
+                    for (auto it2 = m_dbusDisplayMax.cbegin(); it2 != m_dbusDisplayMax.cend(); ++it2) {
+                        const int t2 = qBound(1, int(qRound(double(v) * it2.value() / 100.0)), it2.value());
+                        QDBusMessage retry = QDBusMessage::createMethodCall(
+                            QStringLiteral("org.kde.ScreenBrightness"),
+                            QStringLiteral("/org/kde/ScreenBrightness/") + it2.key(),
+                            QStringLiteral("org.kde.ScreenBrightness.Display"),
+                            QStringLiteral("SetBrightness"));
+                        retry << t2 << uint(1);
+                        QDBusConnection::sessionBus().asyncCall(retry);
+                    }
+                }
+            });
+        }
+        emit updated();
+        // Self-heal KDE Plasma 6 PowerDevil post-sleep stuck-dimming bug (dimming stuck at 30% while Brightness=100%)
+        if (v >= 55 && !m_backlightDir.isEmpty() && m_backlightMax > 0) {
+            QTimer::singleShot(450, this, [this, targetPct = v]() {
+                if (m_brightness != targetPct) return;
+                if (m_lastPowerdevilHeal.isValid() && m_lastPowerdevilHeal.elapsed() < 20000) return;
+                const int cur = readSmallFile(m_backlightDir + QStringLiteral("/brightness")).toInt();
+                const int sysPct = qBound(0, int(qRound(100.0 * cur / m_backlightMax)), 100);
+                if (sysPct > 0 && sysPct < int(targetPct * 0.55)) {
+                    m_lastPowerdevilHeal.restart();
+                    QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("restart"), QStringLiteral("plasma-powerdevil")});
+                    QTimer::singleShot(1300, this, [this, targetPct]() {
+                        refreshBrightnessDisplays();
+                        setBrightness(targetPct);
+                    });
+                }
+            });
+        }
+        return;
+    }
+
+    // 2. Legacy KDE Plasma 5 / 6.0-6.1 PowerManagement D-Bus fallback
+    QDBusMessage getMax = QDBusMessage::createMethodCall(
         QStringLiteral("org.kde.Solid.PowerManagement"),
         QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
         QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
-        QDBusConnection::sessionBus());
-    if (iface.isValid()) {
-        const int maxVal = iface.call(QStringLiteral("brightnessMax")).arguments().value(0).toInt();
+        QStringLiteral("brightnessMax"));
+    const QDBusMessage maxRep = bus.call(getMax, QDBus::Block, 300);
+    if (maxRep.type() == QDBusMessage::ReplyMessage && !maxRep.arguments().isEmpty()) {
+        const int maxVal = maxRep.arguments().first().toInt();
         if (maxVal > 0) {
-            iface.asyncCall(QStringLiteral("setBrightness"), int(qRound(double(v) * maxVal / 100.0)));
+            QDBusMessage setMsg = QDBusMessage::createMethodCall(
+                QStringLiteral("org.kde.Solid.PowerManagement"),
+                QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
+                QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
+                QStringLiteral("setBrightnessSilent"));
+            setMsg << int(qRound(double(v) * maxVal / 100.0));
+            bus.asyncCall(setMsg);
             emit updated();
             return;
         }
     }
+
+    // 3. CLI fallback (brightnessctl)
     if (!QStandardPaths::findExecutable(QStringLiteral("brightnessctl")).isEmpty()) {
         QProcess::startDetached(QStringLiteral("brightnessctl"), {QStringLiteral("set"), QString::number(v) + QStringLiteral("%")});
     }
