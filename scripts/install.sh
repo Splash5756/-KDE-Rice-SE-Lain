@@ -120,6 +120,8 @@ cp -f "$ROOT_DIR/icons/Splashy-Icons/index.theme" "$ICON_DST/"
 rm -rf "$ICON_DST/scalable" "$ICON_TPL_DST/apps" "$ICON_TPL_DST/status" "$ICON_TPL_DST/actions" "$ICON_TPL_DST/places"
 cp -a "$ROOT_DIR/icons/Splashy-Icons/scalable" "$ICON_DST/"
 cp -a "$ROOT_DIR/icons/Splashy-Icons/templates"/. "$ICON_TPL_DST"/
+rm -f "$HOME/.cache/icon-cache.kcache"
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "$ICON_DST" >/dev/null 2>&1 || true
 echo "[install] Icon theme installed: $ICON_DST"
 
 # 6. Install Animated Wallpaper Plugins (Lockscreen GIF + Optimized C++ Desktop GIF Engine)

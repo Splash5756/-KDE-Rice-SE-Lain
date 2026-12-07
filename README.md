@@ -30,7 +30,7 @@
   - **`App.Splashy.ThemeManager` (Theme Studio):** Clean sidebar studio with live contextual previews controlling every color, font, widget override, panel, hover/preview deck, KWin window frame, Runner, terminal palette, `wired` CLI, and custom `~/.local/bin` commands.
 - **Unified Aero-Wired Aesthetics (100% Opaque App Interiors):**
   - **KWin Window Decoration (`Splashy Aero-Wired`)** — Translucent rounded purple-glass titlebar & glowing rim matching `App.Splashy.Runner`, while keeping normal app interiors 100% opaque.
-  - **Live-Synced Themes:** Plasma Style (`Splashy-Wired`), `Splashy.colors`, 337 recolorable `Splashy-Icons` SVGs, GTK 3/4, **Alacritty / Konsole / Kitty**, **Fish & Bash prompts**, and the **`wired` Fastfetch CLI** (`--portrait`, `--navi`, `--image`, `--classic`).
+  - **Live-Synced Themes:** Plasma Style (`Splashy-Wired`), `Splashy.colors`, 368 recolorable `Splashy-Icons` SVGs, GTK 3/4, **Alacritty / Konsole / Kitty**, **Fish & Bash prompts**, and the **`wired` Fastfetch CLI** (`--portrait`, `--navi`, `--image`, `--classic`).
 - **Hardware-Accelerated GIF Wallpapers & Lock Screen Plugin** — `giflib` + Qt6 Scene Graph desktop wallpaper (`KDEAnimatedGifWP`), KDE Plasma 6 animated lock screen GIF plugin (`Wallpaper.Splashy.Animated`), bundled 4K lock screen GIF (`lain_lockscreen_4k.gif`), and matching static 4K wallpaper image (`lain_lockscreen_4k.png`).
 - **Live i18n (`en` / `tr`)** — 574 localized keys with instant hot-switching and community JSON locale support.
 

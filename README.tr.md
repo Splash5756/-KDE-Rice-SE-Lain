@@ -30,7 +30,7 @@
   - **`App.Splashy.ThemeManager` (Tema Stüdyosu):** Sekmeye göre değişen canlı önizlemeli kenar çubuğu arayüzüyle palet, yazı tipi, widget özelleştirmeleri, paneller, hover & basamaklı önizlemeler, KWin pencere çerçevesi, Runner, terminal renkleri, `wired` CLI ve özel `~/.local/bin` komutlarının tamamını tek yerden yönetir.
 - **Bütünleşik Aero-Wired Görünüm (Uygulama İçi %100 Opak):**
   - **KWin Pencere Dekorasyonu (`Splashy Aero-Wired`)** — `App.Splashy.Runner` ile birebir uyumlu yarı saydam yuvarlak mor cam başlık çubuğu ve ince kenar parlaması; normal uygulamaların gövdesi %100 opak kalır.
-  - **Canlı Senkronize Temalar:** Plasma Stili (`Splashy-Wired`), `Splashy.colors`, otomatik yeniden renklendirilen 337 `Splashy-Icons` SVG simgesi, GTK 3/4, **Alacritty / Konsole / Kitty**, **Fish & Bash prompt'ları** ve **`wired` Fastfetch aracı** (`--portrait`, `--navi`, `--image`, `--classic`).
+  - **Canlı Senkronize Temalar:** Plasma Stili (`Splashy-Wired`), `Splashy.colors`, otomatik yeniden renklendirilen 368 `Splashy-Icons` SVG simgesi, GTK 3/4, **Alacritty / Konsole / Kitty**, **Fish & Bash prompt'ları** ve **`wired` Fastfetch aracı** (`--portrait`, `--navi`, `--image`, `--classic`).
 - **Donanım Hızlandırmalı GIF Duvar Kağıtları & Kilit Ekranı Eklentisi** — `giflib` + Qt6 Scene Graph masaüstü duvar kağıdı (`KDEAnimatedGifWP`), KDE Plasma 6 kilit ekranı GIF oynatıcı eklentisi (`Wallpaper.Splashy.Animated`), 4K kilit ekranı GIF'i (`lain_lockscreen_4k.gif`) ve uyumlu statik 4K duvar kağıdı görseli (`lain_lockscreen_4k.png`).
 - **Canlı Çoklu Dil (`tr` / `en`)** — 574 çeviri anahtarı, Plasma'yı yeniden başlatmadan anlık dil değişimi.
 

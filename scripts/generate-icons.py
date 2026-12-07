@@ -336,23 +336,47 @@ APP_ICONS = {
 
 # ==================== 2. STATUS & SYSTEM TRAY (scalable/status) ====================
 STATUS_ICONS = {
-    "audio-volume-high": (['audio-speakers-symbolic'], """
+    "audio-volume-high": ([
+        'audio-volume-high-symbolic', 'audio-volume-high-warning', 'audio-volume-high-warning-symbolic',
+        'audio-volume-high-danger', 'audio-volume-high-danger-symbolic',
+        'audio-speakers', 'audio-speakers-symbolic',
+        'audio-on', 'audio-on-symbolic', 'audio-ready', 'audio-ready-symbolic',
+        'audio-card', 'audio-card-symbolic'
+    ], """
         <polygon points="4,9.5 8.5,9.5 13,5.5 13,18.5 8.5,14.5 4,14.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M16 9a4.5 4.5 0 0 1 0 6" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <path d="M18.5 6.8a7.8 7.8 0 0 1 0 10.4" stroke="{{iconMuted}}" stroke-width="1.4"/>
     """),
-    "audio-volume-medium": ([], """
+    "audio-volume-medium": (['audio-volume-medium-symbolic'], """
         <polygon points="4,9.5 8.5,9.5 13,5.5 13,18.5 8.5,14.5 4,14.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M16 9a4.5 4.5 0 0 1 0 6" stroke="{{iconAccent}}" stroke-width="1.6"/>
     """),
-    "audio-volume-low": ([], """
+    "audio-volume-low": (['audio-volume-low-symbolic'], """
         <polygon points="4,9.5 8.5,9.5 13,5.5 13,18.5 8.5,14.5 4,14.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M15.8 10.5a2.5 2.5 0 0 1 0 3" stroke="{{iconMuted}}" stroke-width="1.5"/>
     """),
-    "audio-volume-muted": (['audio-volume-muted-blocking'], """
+    "audio-volume-muted": (['audio-volume-muted-symbolic', 'audio-volume-muted-blocking', 'audio-off', 'audio-off-symbolic'], """
         <polygon points="4,9.5 8.5,9.5 13,5.5 13,18.5 8.5,14.5 4,14.5" stroke="{{iconMuted}}" stroke-width="1.6"/>
         <line x1="16" y1="9.5" x2="20.5" y2="14.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <line x1="20.5" y1="9.5" x2="16" y2="14.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "audio-headphones": (['audio-headphones-symbolic'], """
+        <path d="M4.5 13v-1a7.5 7.5 0 0 1 15 0v1" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <rect x="3.5" y="13" width="3.5" height="6.5" rx="1.6" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <rect x="17" y="13" width="3.5" height="6.5" rx="1.6" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "audio-headset": (['audio-headset-symbolic'], """
+        <path d="M4.5 12.5v-1a7.5 7.5 0 0 1 15 0v1" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <rect x="3.5" y="12.5" width="3.5" height="6" rx="1.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <rect x="17" y="12.5" width="3.5" height="6" rx="1.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <path d="M18.8 18.5v1a2 2 0 0 1-2 2h-3.8" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+        <circle cx="12" cy="21.5" r="1.0" fill="{{iconAccent}}"/>
+    """),
+    "video-television": (['video-television-symbolic'], """
+        <rect x="3" y="4.5" width="18" height="12.5" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="8.5" y1="20" x2="15.5" y2="20" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <polygon points="8.5,9.5 10.8,9.5 13,7.6 13,13.9 10.8,12 8.5,12" stroke="{{iconAccent}}" stroke-width="1.4"/>
+        <path d="M15.2 9.2a2.5 2.5 0 0 1 0 3.1" stroke="{{iconAccent}}" stroke-width="1.4"/>
     """),
     "audio-input-microphone": (['microphone-sensitivity-high', 'microphone-sensitivity-medium', 'audio-input-microphone-symbolic'], """
         <rect x="9" y="3.5" width="6" height="10" rx="3" stroke="{{iconPrimary}}" stroke-width="1.6"/>
@@ -470,19 +494,27 @@ STATUS_ICONS = {
         <path d="M16.5 14.5A6.2 6.2 0 0 1 9.5 7.5a6.5 6.5 0 1 0 7 7z" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <circle cx="16.5" cy="7.5" r="1.1" fill="{{iconPrimary}}"/>
     """),
-    "brightness-low": (['display-brightness-low-symbolic', 'video-display-brightness-low'], """
+    "brightness-low": (['display-brightness-low-symbolic', 'video-display-brightness-low', 'video-display-brightness-low-symbolic'], """
         <circle cx="12" cy="12" r="3.2" stroke="{{iconMuted}}" stroke-width="1.6"/>
         <path d="M12 5.2v1.6M12 17.2v1.6M5.2 12h1.6M17.2 12h1.6" stroke="{{iconMuted}}" stroke-width="1.4"/>
     """),
-    "brightness-medium": (['display-brightness-medium-symbolic', 'display-brightness-symbolic'], """
+    "brightness-medium": (['display-brightness-medium-symbolic', 'display-brightness-symbolic', 'video-display-brightness-medium', 'video-display-brightness-medium-symbolic'], """
         <circle cx="12" cy="12" r="3.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M12 8.2a3.8 3.8 0 0 1 0 7.6z" fill="{{iconAccent}}" opacity="0.7"/>
         <path d="M12 3.8v2M12 18.2v2M3.8 12h2M18.2 12h2M6.3 6.3l1.3 1.3M16.4 16.4l1.3 1.3M17.7 6.3l-1.3 1.3M7.6 16.4l-1.3 1.3" stroke="{{iconPrimary}}" stroke-width="1.4"/>
     """),
-    "brightness-high": (['display-brightness', 'display-brightness-high-symbolic', 'video-display-brightness-high'], """
+    "brightness-high": (['display-brightness', 'display-brightness-high-symbolic', 'video-display-brightness', 'video-display-brightness-symbolic', 'video-display-brightness-high', 'video-display-brightness-high-symbolic'], """
         <circle cx="12" cy="12" r="4.1" fill="{{iconAccent}}" fill-opacity="0.32" stroke="{{iconAccent}}" stroke-width="1.7"/>
         <circle cx="12" cy="12" r="1.8" fill="{{iconPrimary}}"/>
         <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M18.7 5.3l-1.9 1.9M7.2 16.8l-1.9 1.9" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    """),
+    "input-keyboard-brightness": (['input-keyboard-brightness-symbolic'], """
+        <rect x="3" y="12.5" width="18" height="7.5" rx="1.6" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="6.5" y1="15.5" x2="8.5" y2="15.5" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        <line x1="11" y1="15.5" x2="13" y2="15.5" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        <line x1="15.5" y1="15.5" x2="17.5" y2="15.5" stroke="{{iconMuted}}" stroke-width="1.5"/>
+        <line x1="8" y1="17.8" x2="16" y2="17.8" stroke="{{iconAccent}}" stroke-width="1.4"/>
+        <path d="M12 4.5v2.2M7.2 6.5l1.5 1.5M16.8 6.5l-1.5 1.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
     """),
     "power-profile": (['speedometer', 'battery-profile-performance'], """
         <path d="M13 3L5.5 13.5H12L11 21L18.5 10.5H12L13 3z" stroke="{{iconAccent}}" stroke-width="1.6"/>
