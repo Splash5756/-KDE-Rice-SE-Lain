@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-<rect x="3" y="7" width="16" height="10" rx="1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
-        <line x1="21" y1="10" x2="21" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
-        <rect x="5.5" y="9.5" width="3" height="5" fill="{{iconAccent}}"/>
+<rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconAccent}}" stroke-width="1.8"/>
+        <rect x="5" y="9.2" width="2.4" height="5.6" rx="0.6" fill="{{iconAccent}}"/>
+        <line x1="14.5" y1="9.2" x2="14.5" y2="12.6" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <circle cx="14.5" cy="14.7" r="0.8" fill="{{iconAccent}}"/>
 </svg>

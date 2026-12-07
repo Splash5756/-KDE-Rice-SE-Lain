@@ -33,6 +33,7 @@ class SplashyWeatherLoader : public QObject {
     Q_PROPERTY(double windSpeed READ windSpeed NOTIFY updated)
     Q_PROPERTY(QString condition READ condition NOTIFY updated)
     Q_PROPERTY(QString iconSymbol READ iconSymbol NOTIFY updated)
+    Q_PROPERTY(QString iconName READ iconName NOTIFY updated)
 
 public:
     explicit SplashyWeatherLoader(QObject *parent = nullptr);
@@ -64,6 +65,7 @@ public:
     double windSpeed() const { return m_windSpeed; }
     QString condition() const { return m_condition; }
     QString iconSymbol() const { return m_iconSymbol; }
+    QString iconName() const;
 
     void setActive(bool a);
     void setPollRateMs(int ms);

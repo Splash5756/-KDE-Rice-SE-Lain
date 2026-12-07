@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QDBusConnection>
+#include <QDBusInterface>
 #include <QDBusMessage>
 #include <QDir>
 #include <QDomDocument>
@@ -10,6 +11,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QProcess>
 #include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
@@ -200,7 +202,7 @@ QString SplashyThemeEngine::builtInDefaultXml() {
   <panel background="#2a1f3d" backgroundBottom="#1c142b" backgroundOpacity="0.82" hoverColor="#3d2f57" activeColor="#574775" borderColor="#685e77" borderWidth="0" cornerRadius="14" glossOpacity="0.0" paddingX="12" paddingY="6" separatorColor="#4c445b"/>
   <runner background="#231934" backgroundBottom="#150f22" borderColor="#857b96" accent="#dad2e7" backgroundOpacity="0.92" cornerRadius="16" borderWidth="1" prompt="lain@wired:~$"/>
   <workspaces activeColor="#ffffff" inactiveColor="#8a829c" underlineColor="#ffffff" showBox="false" underlineWidth="12"/>
-  <wired gradTop="#f88eb2" gradMid="#dc6ca2" gradBot="#a672ee" haloHi="#924e7c" haloLo="#56345c" accent="#7ee0f6"/>
+  <wired gradTop="#e6e2f0" gradMid="#9e92b5" gradBot="#6b588a" haloHi="#6e6680" haloLo="#3d374a" accent="#7f9ccf"/>
   <widgets>
     <widget id="Widget.Splashy.SystemInfo" title="wired::sysinfo" footer="cpu / gpu / mem / net">
       <template mode="Text"><![CDATA[<span style="color:{{muted}};">{{label}}</span> <span style="color:{{text}};">{{value}}</span>]]></template>
@@ -465,13 +467,13 @@ bool SplashyThemeEngine::parseXml(const QString &xml) {
         if (wsEl.hasAttribute(QStringLiteral("underlineWidth"))) m_wsUnderlineWidth = qBound(4, wsEl.attribute(QStringLiteral("underlineWidth")).toInt(), 28);
     }
 
-    // 'wired' terminal fetch theme colors
-    m_wiredGradTop = QStringLiteral("#f88eb2");
-    m_wiredGradMid = QStringLiteral("#dc6ca2");
-    m_wiredGradBot = QStringLiteral("#a672ee");
-    m_wiredHaloHi = QStringLiteral("#924e7c");
-    m_wiredHaloLo = QStringLiteral("#56345c");
-    m_wiredAccent = QStringLiteral("#7ee0f6");
+    // 'wired' terminal fetch theme colors (silver-white -> lavender-gray -> deep purple + steel-blue)
+    m_wiredGradTop = QStringLiteral("#e6e2f0");
+    m_wiredGradMid = QStringLiteral("#9e92b5");
+    m_wiredGradBot = QStringLiteral("#6b588a");
+    m_wiredHaloHi = QStringLiteral("#6e6680");
+    m_wiredHaloLo = QStringLiteral("#3d374a");
+    m_wiredAccent = QStringLiteral("#7f9ccf");
     const QDomElement wiredEl = root.firstChildElement(QStringLiteral("wired"));
     if (!wiredEl.isNull()) {
         if (wiredEl.hasAttribute(QStringLiteral("gradTop"))) m_wiredGradTop = wiredEl.attribute(QStringLiteral("gradTop"));
@@ -480,6 +482,82 @@ bool SplashyThemeEngine::parseXml(const QString &xml) {
         if (wiredEl.hasAttribute(QStringLiteral("haloHi"))) m_wiredHaloHi = wiredEl.attribute(QStringLiteral("haloHi"));
         if (wiredEl.hasAttribute(QStringLiteral("haloLo"))) m_wiredHaloLo = wiredEl.attribute(QStringLiteral("haloLo"));
         if (wiredEl.hasAttribute(QStringLiteral("accent"))) m_wiredAccent = wiredEl.attribute(QStringLiteral("accent"));
+    }
+
+    // Window Decoration settings
+    m_decoRadius = 13;
+    m_decoTitleHeight = 34;
+    m_decoActiveOpacity = 0.84;
+    m_decoInactiveOpacity = 0.74;
+    m_decoSideBorder = 2;
+    m_decoBottomBorder = 3;
+    m_decoBorderColor = QStringLiteral("#9e82d4");
+    const QDomElement decoEl = root.firstChildElement(QStringLiteral("windowDecoration"));
+    if (!decoEl.isNull()) {
+        if (decoEl.hasAttribute(QStringLiteral("radius"))) m_decoRadius = qBound(0, decoEl.attribute(QStringLiteral("radius")).toInt(), 24);
+        if (decoEl.hasAttribute(QStringLiteral("titleHeight"))) m_decoTitleHeight = qBound(24, decoEl.attribute(QStringLiteral("titleHeight")).toInt(), 46);
+        if (decoEl.hasAttribute(QStringLiteral("activeOpacity"))) m_decoActiveOpacity = qBound(0.40, decoEl.attribute(QStringLiteral("activeOpacity")).toDouble(), 1.0);
+        if (decoEl.hasAttribute(QStringLiteral("inactiveOpacity"))) m_decoInactiveOpacity = qBound(0.35, decoEl.attribute(QStringLiteral("inactiveOpacity")).toDouble(), 1.0);
+        if (decoEl.hasAttribute(QStringLiteral("sideBorder"))) m_decoSideBorder = qBound(0, decoEl.attribute(QStringLiteral("sideBorder")).toInt(), 6);
+        if (decoEl.hasAttribute(QStringLiteral("bottomBorder"))) m_decoBottomBorder = qBound(0, decoEl.attribute(QStringLiteral("bottomBorder")).toInt(), 8);
+        if (decoEl.hasAttribute(QStringLiteral("borderColor"))) m_decoBorderColor = decoEl.attribute(QStringLiteral("borderColor"));
+    }
+
+    // Hover & Stacked Window Preview settings
+    m_hoverOpacity = 0.92;
+    m_hoverRadius = 12;
+    m_hoverOpenDelayMs = 140;
+    m_hoverCloseDelayMs = 240;
+    m_previewCardWidth = 288;
+    m_previewStepPeek = 24;
+    m_previewMaxSteps = 4;
+    const QDomElement hoverEl = root.firstChildElement(QStringLiteral("hover"));
+    if (!hoverEl.isNull()) {
+        if (hoverEl.hasAttribute(QStringLiteral("opacity"))) m_hoverOpacity = qBound(0.50, hoverEl.attribute(QStringLiteral("opacity")).toDouble(), 1.0);
+        if (hoverEl.hasAttribute(QStringLiteral("radius"))) m_hoverRadius = qBound(0, hoverEl.attribute(QStringLiteral("radius")).toInt(), 24);
+        if (hoverEl.hasAttribute(QStringLiteral("openDelayMs"))) m_hoverOpenDelayMs = qBound(0, hoverEl.attribute(QStringLiteral("openDelayMs")).toInt(), 600);
+        if (hoverEl.hasAttribute(QStringLiteral("closeDelayMs"))) m_hoverCloseDelayMs = qBound(80, hoverEl.attribute(QStringLiteral("closeDelayMs")).toInt(), 800);
+        if (hoverEl.hasAttribute(QStringLiteral("previewCardWidth"))) m_previewCardWidth = qBound(220, hoverEl.attribute(QStringLiteral("previewCardWidth")).toInt(), 380);
+        if (hoverEl.hasAttribute(QStringLiteral("previewStepPeek"))) m_previewStepPeek = qBound(16, hoverEl.attribute(QStringLiteral("previewStepPeek")).toInt(), 36);
+        if (hoverEl.hasAttribute(QStringLiteral("previewMaxSteps"))) m_previewMaxSteps = qBound(1, hoverEl.attribute(QStringLiteral("previewMaxSteps")).toInt(), 6);
+    }
+
+    // Terminal theme overrides
+    m_termOpacity = qBound(0.74, m_runnerOpacity - 0.04, 0.94);
+    m_termBlur = true;
+    m_termBg.clear();
+    m_termFg.clear();
+    m_termCursor.clear();
+    m_termBlue = m_wiredAccent;
+    m_termPurple = QStringLiteral("#9578b8");
+    m_termRed = QStringLiteral("#b84a5e");
+    const QDomElement termEl = root.firstChildElement(QStringLiteral("terminal"));
+    if (!termEl.isNull()) {
+        if (termEl.hasAttribute(QStringLiteral("opacity"))) m_termOpacity = qBound(0.40, termEl.attribute(QStringLiteral("opacity")).toDouble(), 1.0);
+        if (termEl.hasAttribute(QStringLiteral("blur"))) m_termBlur = termEl.attribute(QStringLiteral("blur")) != QStringLiteral("false");
+        if (termEl.hasAttribute(QStringLiteral("background"))) m_termBg = termEl.attribute(QStringLiteral("background"));
+        if (termEl.hasAttribute(QStringLiteral("foreground"))) m_termFg = termEl.attribute(QStringLiteral("foreground"));
+        if (termEl.hasAttribute(QStringLiteral("cursor"))) m_termCursor = termEl.attribute(QStringLiteral("cursor"));
+        if (termEl.hasAttribute(QStringLiteral("blue"))) m_termBlue = termEl.attribute(QStringLiteral("blue"));
+        if (termEl.hasAttribute(QStringLiteral("purple"))) m_termPurple = termEl.attribute(QStringLiteral("purple"));
+        if (termEl.hasAttribute(QStringLiteral("red"))) m_termRed = termEl.attribute(QStringLiteral("red"));
+    }
+
+    // App & system theme sync toggles
+    m_syncGtk = true;
+    m_syncTerminal = true;
+    m_syncVscode = true;
+    m_syncZen = true;
+    m_syncWindowDeco = true;
+    m_syncIcons = true;
+    const QDomElement intEl = root.firstChildElement(QStringLiteral("integrations"));
+    if (!intEl.isNull()) {
+        if (intEl.hasAttribute(QStringLiteral("syncGtk"))) m_syncGtk = intEl.attribute(QStringLiteral("syncGtk")) != QStringLiteral("false");
+        if (intEl.hasAttribute(QStringLiteral("syncTerminal"))) m_syncTerminal = intEl.attribute(QStringLiteral("syncTerminal")) != QStringLiteral("false");
+        if (intEl.hasAttribute(QStringLiteral("syncVscode"))) m_syncVscode = intEl.attribute(QStringLiteral("syncVscode")) != QStringLiteral("false");
+        if (intEl.hasAttribute(QStringLiteral("syncZen"))) m_syncZen = intEl.attribute(QStringLiteral("syncZen")) != QStringLiteral("false");
+        if (intEl.hasAttribute(QStringLiteral("syncWindowDeco"))) m_syncWindowDeco = intEl.attribute(QStringLiteral("syncWindowDeco")) != QStringLiteral("false");
+        if (intEl.hasAttribute(QStringLiteral("syncIcons"))) m_syncIcons = intEl.attribute(QStringLiteral("syncIcons")) != QStringLiteral("false");
     }
 
     // Per-widget sections
@@ -602,8 +680,8 @@ bool SplashyThemeEngine::syncSystemTheme() const {
             "[Colors:View]\nBackgroundAlternate=%3\nBackgroundNormal=%1\nDecorationFocus=%4\nDecorationHover=%5\nForegroundActive=%4\nForegroundInactive=%6\nForegroundLink=%4\nForegroundNegative=%7\nForegroundNeutral=%8\nForegroundNormal=%9\nForegroundPositive=%4\n\n"
             "[Colors:Window]\nBackgroundAlternate=%2\nBackgroundNormal=%3\nDecorationFocus=%4\nDecorationHover=%5\nForegroundActive=%4\nForegroundInactive=%6\nForegroundLink=%4\nForegroundNegative=%7\nForegroundNeutral=%8\nForegroundNormal=%9\nForegroundPositive=%4\n\n"
             "[General]\nColorScheme=Splashy\nName=Splashy (%11)\nshadeSortColumn=true\n\n"
-            "[WM]\nactiveBackground=%3\nactiveBlend=%4\nactiveForeground=%9\ninactiveBackground=%1\ninactiveBlend=%6\ninactiveForeground=%6\n"
-        ).arg(bg, alt, surf, acc, act, mut, crit, warn, fg, fg2, m_themeName);
+            "[WM]\nactiveBackground=%12\nactiveBlend=%4\nactiveForeground=%9\ninactiveBackground=%1\ninactiveBlend=%6\ninactiveForeground=%6\n"
+        ).arg(bg, alt, surf, acc, act, mut, crit, warn, fg, fg2, m_themeName, rgb(runnerBg()));
         Q_UNUSED(hov);
         cs.write(content.toUtf8());
         cs.commit();
@@ -658,7 +736,7 @@ bool SplashyThemeEngine::syncSystemTheme() const {
     // 3. Recolor installed Splashy-Icons SVGs from their template color marker (#bcb4c9 -> accent/textSecondary)
     const QString iconTplDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/splashy/icon-templates");
     const QString iconDstDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/icons/Splashy-Icons/scalable");
-    if (QDir(iconTplDir).exists() && QDir(iconDstDir).exists()) {
+    if (m_syncIcons && QDir(iconTplDir).exists() && QDir(iconDstDir).exists()) {
         const QStringList subdirs = {QStringLiteral("apps"), QStringLiteral("status"), QStringLiteral("actions"), QStringLiteral("places")};
         const QString fgHex = textSecondary().name();
         const QString accHex = accent().name();
@@ -682,5 +760,485 @@ bool SplashyThemeEngine::syncSystemTheme() const {
             }
         }
     }
+
+    // 4. Sync Terminal Themes (Alacritty, Konsole & Kitty) live — matched to App.Splashy.Runner Aero-Wired purple glass!
+    // Semantic 16-color palette: obsidian/ash/white base + wired purple + steel blue + sparse crimson ONLY for errors/deletions.
+    const QColor tBg = termBg();
+    const QColor tFg = termFg();
+    const QColor tFg2 = textSecondary();
+    const QColor tCur = termCursor();
+    const QColor tSel = panelActive();
+    const QColor tBlk = surface();
+    const QColor tBBlk = muted();
+    const QColor tRed = termRed();
+    const QColor tBRed = tRed.lighter(120);
+    const bool isGreen = m_themeName.contains(QStringLiteral("CRT"), Qt::CaseInsensitive) || m_themeName.contains(QStringLiteral("Green"), Qt::CaseInsensitive);
+    const QColor tGrn = isGreen ? wiredGradMid() : QColor(QStringLiteral("#7f9e96"));
+    const QColor tBGrn = isGreen ? wiredGradTop() : QColor(QStringLiteral("#9fbdb5"));
+    const QColor tYel = QColor(QStringLiteral("#b8a6c4"));
+    const QColor tBYel = QColor(QStringLiteral("#d6c8e0"));
+    const QColor tBlu = termBlue();
+    const QColor tBBlu = tBlu.lighter(120);
+    const QColor tMag = termPurple();
+    const QColor tBMag = tMag.lighter(122);
+    const QColor tCyn = QColor(QStringLiteral("#7aa0ba"));
+    const QColor tBCyn = QColor(QStringLiteral("#9ec2db"));
+    const double tOp = m_termOpacity;
+
+    const QString cfgHome = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
+    const QString dataHome = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+
+    // 4a. Alacritty (~/.config/alacritty/themes/splashy.toml — auto-reloaded live by Alacritty!)
+    if (m_syncTerminal) {
+        const QString alDir = cfgHome + QStringLiteral("/alacritty/themes");
+        QDir().mkpath(alDir);
+        QSaveFile af(alDir + QStringLiteral("/splashy.toml"));
+        if (af.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QString toml = QStringLiteral(
+                "# Auto-generated by SplashyThemeEngine (%1)\n"
+                "[window]\n"
+                "opacity = %2\n"
+                "blur = %23\n"
+                "padding = { x = 12, y = 10 }\n\n"
+                "[font]\n"
+                "normal = { family = \"%3\", style = \"Regular\" }\n"
+                "bold = { family = \"%3\", style = \"Bold\" }\n\n"
+                "[colors]\n"
+                "draw_bold_text_with_bright_colors = true\n\n"
+                "[colors.primary]\n"
+                "background = \"%4\"\n"
+                "foreground = \"%5\"\n"
+                "dim_foreground = \"%6\"\n\n"
+                "[colors.cursor]\n"
+                "text = \"%4\"\n"
+                "cursor = \"%7\"\n\n"
+                "[colors.selection]\n"
+                "text = \"%5\"\n"
+                "background = \"%8\"\n\n"
+                "[colors.normal]\n"
+                "black = \"%9\"\nred = \"%10\"\ngreen = \"%11\"\nyellow = \"%12\"\n"
+                "blue = \"%13\"\nmagenta = \"%14\"\ncyan = \"%15\"\nwhite = \"%6\"\n\n"
+                "[colors.bright]\n"
+                "black = \"%16\"\nred = \"%17\"\ngreen = \"%18\"\nyellow = \"%19\"\n"
+                "blue = \"%20\"\nmagenta = \"%21\"\ncyan = \"%22\"\nwhite = \"%5\"\n"
+            ).arg(m_themeName, QString::number(tOp, 'f', 2), m_monoFont, tBg.name(), tFg.name(), tFg2.name(), tCur.name(), tSel.name(), tBlk.name())
+             .arg(tRed.name(), tGrn.name(), tYel.name(), tBlu.name(), tMag.name(), tCyn.name(), tBBlk.name(), tBRed.name(), tBGrn.name())
+             .arg(tBYel.name(), tBBlu.name(), tBMag.name(), tBCyn.name(), m_termBlur ? QStringLiteral("true") : QStringLiteral("false"));
+            af.write(toml.toUtf8());
+            af.commit();
+        }
+    }
+
+    // 4b. KDE Konsole (~/.local/share/konsole/Splashy.colorscheme)
+    if (m_syncTerminal) {
+        const QString kDir = dataHome + QStringLiteral("/konsole");
+        QDir().mkpath(kDir);
+        QSaveFile kf(kDir + QStringLiteral("/Splashy.colorscheme"));
+        if (kf.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QString kcs = QStringLiteral(
+                "[Background]\nColor=%1\n[BackgroundFaint]\nColor=%1\n[BackgroundIntense]\nColor=%2\n\n"
+                "[Foreground]\nColor=%3\n[ForegroundFaint]\nColor=%4\n[ForegroundIntense]\nColor=%3\n\n"
+                "[Color0]\nColor=%2\n[Color0Intense]\nColor=%5\n"
+                "[Color1]\nColor=%6\n[Color1Intense]\nColor=%7\n"
+                "[Color2]\nColor=%8\n[Color2Intense]\nColor=%9\n"
+                "[Color3]\nColor=%10\n[Color3Intense]\nColor=%11\n"
+                "[Color4]\nColor=%12\n[Color4Intense]\nColor=%13\n"
+                "[Color5]\nColor=%14\n[Color5Intense]\nColor=%15\n"
+                "[Color6]\nColor=%16\n[Color6Intense]\nColor=%17\n"
+                "[Color7]\nColor=%4\n[Color7Intense]\nColor=%3\n\n"
+                "[General]\nBlur=%20\nColorRandomization=false\nDescription=Splashy (%18)\nOpacity=%19\n"
+            ).arg(rgb(tBg), rgb(tBlk), rgb(tFg), rgb(tFg2), rgb(tBBlk), rgb(tRed), rgb(tBRed), rgb(tGrn), rgb(tBGrn))
+             .arg(rgb(tYel), rgb(tBYel), rgb(tBlu), rgb(tBBlu), rgb(tMag), rgb(tBMag), rgb(tCyn), rgb(tBCyn), m_themeName)
+             .arg(QString::number(tOp, 'f', 2), m_termBlur ? QStringLiteral("true") : QStringLiteral("false"));
+            kf.write(kcs.toUtf8());
+            kf.commit();
+        }
+    }
+
+    // 4c. Kitty (~/.config/kitty/splashy-theme.conf)
+    if (m_syncTerminal) {
+        const QString ktDir = cfgHome + QStringLiteral("/kitty");
+        QDir().mkpath(ktDir);
+        QSaveFile ktf(ktDir + QStringLiteral("/splashy-theme.conf"));
+        if (ktf.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QString ktc = QStringLiteral(
+                "# Auto-generated by SplashyThemeEngine (%1)\n"
+                "background %2\nforeground %3\ncursor %4\ncursor_text_color %2\n"
+                "selection_background %5\nselection_foreground %3\n"
+                "background_opacity %6\nbackground_blur 1\n"
+                "color0 %7\ncolor8 %8\ncolor1 %9\ncolor9 %10\n"
+                "color2 %11\ncolor10 %12\ncolor3 %13\ncolor11 %14\n"
+                "color4 %15\ncolor12 %16\ncolor5 %17\ncolor13 %18\n"
+                "color6 %19\ncolor14 %20\ncolor7 %21\ncolor15 %3\n"
+            ).arg(m_themeName, tBg.name(), tFg.name(), tCur.name(), tSel.name(), QString::number(tOp, 'f', 2), tBlk.name(), tBBlk.name(), tRed.name())
+             .arg(tBRed.name(), tGrn.name(), tBGrn.name(), tYel.name(), tBYel.name(), tBlu.name(), tBBlu.name(), tMag.name(), tBMag.name())
+             .arg(tCyn.name(), tBCyn.name(), tFg2.name());
+            ktf.write(ktc.toUtf8());
+            ktf.commit();
+        }
+    }
+
+    // 5. Sync Fish & Bash Shell Prompt palette (~/.config/splashy/shell-colors.{fish,env})
+    {
+        const QString spCfg = cfgHome + QStringLiteral("/splashy");
+        QDir().mkpath(spCfg);
+
+        QSaveFile sf(spCfg + QStringLiteral("/shell-colors.fish"));
+        if (sf.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QString fishCols = QStringLiteral(
+                "# Auto-generated by SplashyThemeEngine (%1)\n"
+                "set -g SPLASHY_FG %2\n"
+                "set -g SPLASHY_MUTED %3\n"
+                "set -g SPLASHY_BLUE %4\n"
+                "set -g SPLASHY_PURPLE %5\n"
+                "set -g SPLASHY_RED %6\n"
+                "set -g SPLASHY_LILAC %7\n"
+                "set -g SPLASHY_SEL %8\n"
+                "set -g fish_color_normal %2\n"
+                "set -g fish_color_command %9\n"
+                "set -g fish_color_keyword %5\n"
+                "set -g fish_color_param %4\n"
+                "set -g fish_color_option %10\n"
+                "set -g fish_color_quote %7\n"
+                "set -g fish_color_redirection %5\n"
+                "set -g fish_color_operator %4\n"
+                "set -g fish_color_comment %3\n"
+                "set -g fish_color_autosuggestion %3\n"
+                "set -g fish_color_error %6\n"
+                "set -g fish_color_selection --background=%8\n"
+                "set -g fish_color_search_match --background=%8\n"
+            ).arg(m_themeName,
+                  tFg.name().mid(1), tBBlk.name().mid(1), tBBlu.name().mid(1), tBMag.name().mid(1),
+                  tBRed.name().mid(1), tBYel.name().mid(1), tSel.name().mid(1), QStringLiteral("f2eff8"))
+             .arg(tBCyn.name().mid(1));
+            sf.write(fishCols.toUtf8());
+            sf.commit();
+        }
+
+        QSaveFile bf(spCfg + QStringLiteral("/shell-colors.env"));
+        if (bf.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QString envCols = QStringLiteral(
+                "# Auto-generated by SplashyThemeEngine (%1)\n"
+                "SPLASHY_FG_RGB=\"%2;%3;%4\"\n"
+                "SPLASHY_MUTED_RGB=\"%5;%6;%7\"\n"
+                "SPLASHY_BLUE_RGB=\"%8;%9;%10\"\n"
+                "SPLASHY_PURPLE_RGB=\"%11;%12;%13\"\n"
+                "SPLASHY_RED_RGB=\"%14;%15;%16\"\n"
+            ).arg(m_themeName)
+             .arg(tFg.red()).arg(tFg.green()).arg(tFg.blue())
+             .arg(tBBlk.red()).arg(tBBlk.green()).arg(tBBlk.blue())
+             .arg(tBBlu.red()).arg(tBBlu.green()).arg(tBBlu.blue())
+             .arg(tBMag.red()).arg(tBMag.green()).arg(tBMag.blue())
+             .arg(tBRed.red()).arg(tBRed.green()).arg(tBRed.blue());
+            bf.write(envCols.toUtf8());
+            bf.commit();
+        }
+    }
+
+    // 6. Sync GTK 3 & GTK 4 Themes (Opaque app content + Aero-Wired glass headerbar & window frame!)
+    if (m_syncGtk) {
+        const QColor gWinBg = background().lighter(135);    // 100% opaque dark app surface
+        const QColor gViewBg = background().lighter(115);   // 100% opaque view/editor surface
+        const QColor gCardBg = surface();                   // 100% opaque card surface
+        const QColor gHdrTop = runnerBg();                  // Runner-matched purple-glass headerbar
+        const QColor gHdrBot = runnerBgBottom();
+        const QColor gBorder = decoBorderColor();
+        const QColor gAccBg = panelActive();
+        const QColor gFg = text();
+        const QColor gFg2 = textSecondary();
+        const QColor gCrit = tRed;
+
+        QString gtkCss = QStringLiteral(
+            "/* Auto-generated by SplashyThemeEngine (%1) */\n"
+            "/* Opaque app bodies (pure color theme) + Aero-Wired window frame & headerbar sheen */\n"
+            "@define-color window_bg_color %2;\n"
+            "@define-color window_fg_color %9;\n"
+            "@define-color view_bg_color %3;\n"
+            "@define-color view_fg_color %9;\n"
+            "@define-color card_bg_color %4;\n"
+            "@define-color card_fg_color %9;\n"
+            "@define-color dialog_bg_color %2;\n"
+            "@define-color dialog_fg_color %9;\n"
+            "@define-color popover_bg_color %5;\n"
+            "@define-color popover_fg_color %9;\n"
+            "@define-color headerbar_bg_color %5;\n"
+            "@define-color headerbar_fg_color %9;\n"
+            "@define-color headerbar_border_color %7;\n"
+            "@define-color headerbar_backdrop_color %6;\n"
+            "@define-color accent_bg_color %8;\n"
+            "@define-color accent_fg_color %9;\n"
+            "@define-color accent_color %10;\n"
+            "@define-color destructive_bg_color %11;\n"
+            "@define-color destructive_color %11;\n"
+            "@define-color theme_bg_color %2;\n"
+            "@define-color theme_fg_color %9;\n"
+            "@define-color theme_base_color %3;\n"
+            "@define-color theme_text_color %9;\n"
+            "@define-color theme_selected_bg_color %8;\n"
+            "@define-color theme_selected_fg_color %9;\n"
+            "@define-color borders %7;\n\n"
+            "/* Aero-Wired translucent rounded window frame & titlebar (app interior remains 100%% opaque) */\n"
+            "window.csd, window.csd decoration {\n"
+            "  border-radius: %12px;\n"
+            "}\n"
+            "window.csd decoration {\n"
+            "  border: 1px solid alpha(%7, 0.78);\n"
+            "  box-shadow: 0 8px 24px alpha(black, 0.42), inset 0 1px 0 alpha(white, 0.16);\n"
+            "}\n"
+            "headerbar, .titlebar {\n"
+            "  border-top-left-radius: %12px;\n"
+            "  border-top-right-radius: %12px;\n"
+            "  background-color: alpha(%5, %13);\n"
+            "  background-image: linear-gradient(to bottom, alpha(white, 0.10) 0%%, alpha(%5, %13) 46%%, alpha(%6, 0.90) 100%%);\n"
+            "  border-bottom: 1px solid alpha(%7, 0.52);\n"
+            "  box-shadow: inset 0 1px 0 alpha(white, 0.18);\n"
+            "  color: %9;\n"
+            "}\n"
+            "headerbar:backdrop, .titlebar:backdrop {\n"
+            "  background-color: alpha(%6, %14);\n"
+            "  background-image: linear-gradient(to bottom, alpha(%6, %14), alpha(%2, 0.86));\n"
+            "  color: %10;\n"
+            "}\n"
+        ).arg(m_themeName, gWinBg.name(), gViewBg.name(), gCardBg.name(), gHdrTop.name(), gHdrBot.name(), gBorder.name(), gAccBg.name(), gFg.name())
+         .arg(gFg2.name(), gCrit.name(), QString::number(m_decoRadius), QString::number(m_decoActiveOpacity, 'f', 2), QString::number(m_decoInactiveOpacity, 'f', 2));
+
+        for (const QString &gtkVer : {QStringLiteral("/gtk-3.0"), QStringLiteral("/gtk-4.0")}) {
+            const QString gDir = cfgHome + gtkVer;
+            QDir().mkpath(gDir);
+            QSaveFile gf(gDir + QStringLiteral("/splashy.css"));
+            if (gf.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                gf.write(gtkCss.toUtf8());
+                gf.commit();
+            }
+        }
+    }
+
+    // 7. Sync Splashy Aero-Wired Window Decoration settings (~/.config/auroraerc) + KWin live reload
+    if (m_syncWindowDeco) {
+        const QString kw = QStandardPaths::findExecutable(QStringLiteral("kwriteconfig6"));
+        if (!kw.isEmpty()) {
+            const QString grp = QStringLiteral("kwin4_decoration_qml_splashy_aero");
+            auto writeKey = [&](const QString &k, const QString &v) {
+                QProcess::execute(kw, {QStringLiteral("--file"), QStringLiteral("auroraerc"),
+                                       QStringLiteral("--group"), grp,
+                                       QStringLiteral("--key"), k, v});
+            };
+            writeKey(QStringLiteral("frameRadius"), QString::number(m_decoRadius));
+            writeKey(QStringLiteral("titleHeight"), QString::number(m_decoTitleHeight));
+            writeKey(QStringLiteral("activeOpacity"), QString::number(m_decoActiveOpacity, 'f', 2));
+            writeKey(QStringLiteral("inactiveOpacity"), QString::number(m_decoInactiveOpacity, 'f', 2));
+            writeKey(QStringLiteral("sideBorder"), QString::number(m_decoSideBorder));
+            writeKey(QStringLiteral("bottomBorder"), QString::number(m_decoBottomBorder));
+            writeKey(QStringLiteral("borderColor"), decoBorderColor().name());
+            QDBusInterface kwin(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"), QDBusConnection::sessionBus());
+            if (kwin.isValid()) kwin.asyncCall(QStringLiteral("reconfigure"));
+        }
+    }
+
+    // 8. Sync Visual Studio Code "Splashy Wired" theme (if extension is installed)
+    if (m_syncVscode) {
+        const QStringList extRoots = {
+            QDir::homePath() + QStringLiteral("/.vscode/extensions/splashy.splashy-wired-theme/themes/splashy-wired-color-theme.json"),
+            QDir::homePath() + QStringLiteral("/.vscode-oss/extensions/splashy.splashy-wired-theme/themes/splashy-wired-color-theme.json"),
+            QDir::homePath() + QStringLiteral("/.vscode-insiders/extensions/splashy.splashy-wired-theme/themes/splashy-wired-color-theme.json")
+        };
+        const QColor edBg = background().lighter(120);
+        const QColor sbBg = background().lighter(140);
+        const QColor tbBg = runnerBg();
+        const QColor tbInact = runnerBgBottom();
+        const QColor selBg = panelActive();
+        const QColor hovBg = panelHover();
+        const QColor bdCol = border();
+        const QColor accCol = tBMag;
+
+        const QString vscJson = QStringLiteral(
+            "{\n"
+            "  \"name\": \"Splashy Wired\",\n"
+            "  \"type\": \"dark\",\n"
+            "  \"semanticHighlighting\": true,\n"
+            "  \"colors\": {\n"
+            "    \"focusBorder\": \"%1\",\n"
+            "    \"foreground\": \"%2\",\n"
+            "    \"descriptionForeground\": \"%3\",\n"
+            "    \"errorForeground\": \"%4\",\n"
+            "    \"textLink.foreground\": \"%5\",\n"
+            "    \"textLink.activeForeground\": \"%1\",\n"
+            "    \"window.activeBorder\": \"%16\",\n"
+            "    \"window.inactiveBorder\": \"%11\",\n"
+            "    \"titleBar.activeBackground\": \"%6\",\n"
+            "    \"titleBar.activeForeground\": \"%2\",\n"
+            "    \"titleBar.inactiveBackground\": \"%7\",\n"
+            "    \"titleBar.inactiveForeground\": \"%8\",\n"
+            "    \"titleBar.border\": \"%11\",\n"
+            "    \"activityBar.background\": \"%9\",\n"
+            "    \"activityBar.foreground\": \"%2\",\n"
+            "    \"activityBar.activeBorder\": \"%1\",\n"
+            "    \"activityBarBadge.background\": \"%10\",\n"
+            "    \"activityBarBadge.foreground\": \"%2\",\n"
+            "    \"sideBar.background\": \"%9\",\n"
+            "    \"sideBar.foreground\": \"%3\",\n"
+            "    \"sideBar.border\": \"%11\",\n"
+            "    \"list.activeSelectionBackground\": \"%10\",\n"
+            "    \"list.activeSelectionForeground\": \"#ffffff\",\n"
+            "    \"list.hoverBackground\": \"%12\",\n"
+            "    \"editorGroupHeader.tabsBackground\": \"%9\",\n"
+            "    \"tab.activeBackground\": \"%13\",\n"
+            "    \"tab.activeForeground\": \"%2\",\n"
+            "    \"tab.activeBorderTop\": \"%1\",\n"
+            "    \"tab.inactiveBackground\": \"%9\",\n"
+            "    \"tab.inactiveForeground\": \"%8\",\n"
+            "    \"editor.background\": \"%13\",\n"
+            "    \"editor.foreground\": \"%2\",\n"
+            "    \"editorCursor.foreground\": \"%14\",\n"
+            "    \"editor.lineHighlightBackground\": \"%7\",\n"
+            "    \"editor.selectionBackground\": \"%1088\",\n"
+            "    \"editorLineNumber.foreground\": \"%8\",\n"
+            "    \"editorLineNumber.activeForeground\": \"%3\",\n"
+            "    \"editorWidget.background\": \"%7\",\n"
+            "    \"editorWidget.border\": \"%11\",\n"
+            "    \"panel.background\": \"%9\",\n"
+            "    \"panel.border\": \"%11\",\n"
+            "    \"panelTitle.activeBorder\": \"%1\",\n"
+            "    \"statusBar.background\": \"%7\",\n"
+            "    \"statusBar.foreground\": \"%3\",\n"
+            "    \"statusBar.border\": \"%11\",\n"
+            "    \"input.background\": \"%7\",\n"
+            "    \"input.foreground\": \"%2\",\n"
+            "    \"input.border\": \"%11\",\n"
+            "    \"button.background\": \"%10\",\n"
+            "    \"button.foreground\": \"%2\",\n"
+            "    \"terminal.background\": \"%9\",\n"
+            "    \"terminal.foreground\": \"%2\",\n"
+            "    \"terminalCursor.foreground\": \"%14\",\n"
+            "    \"terminal.ansiRed\": \"%4\",\n"
+            "    \"terminal.ansiBlue\": \"%5\",\n"
+            "    \"terminal.ansiMagenta\": \"%1\",\n"
+            "    \"gitDecoration.modifiedResourceForeground\": \"%1\",\n"
+            "    \"gitDecoration.untrackedResourceForeground\": \"%5\",\n"
+            "    \"gitDecoration.deletedResourceForeground\": \"%4\"\n"
+            "  },\n"
+            "  \"tokenColors\": [\n"
+            "    { \"scope\": [\"comment\", \"punctuation.definition.comment\"], \"settings\": { \"foreground\": \"%8\", \"fontStyle\": \"italic\" } },\n"
+            "    { \"scope\": [\"keyword\", \"storage.type\", \"storage.modifier\", \"keyword.control\"], \"settings\": { \"foreground\": \"%1\" } },\n"
+            "    { \"scope\": [\"entity.name.function\", \"support.function\", \"meta.function-call\"], \"settings\": { \"foreground\": \"%5\" } },\n"
+            "    { \"scope\": [\"entity.name.type\", \"entity.name.class\", \"support.type\", \"support.class\"], \"settings\": { \"foreground\": \"%15\" } },\n"
+            "    { \"scope\": [\"string\", \"punctuation.definition.string\"], \"settings\": { \"foreground\": \"%3\" } },\n"
+            "    { \"scope\": [\"constant.numeric\", \"constant.language\"], \"settings\": { \"foreground\": \"%1\" } },\n"
+            "    { \"scope\": [\"variable\", \"variable.other\"], \"settings\": { \"foreground\": \"%2\" } },\n"
+            "    { \"scope\": [\"invalid\", \"invalid.illegal\", \"markup.deleted\"], \"settings\": { \"foreground\": \"%4\" } }\n"
+            "  ]\n"
+            "}\n"
+        ).arg(accCol.name(), tFg.name(), tFg2.name(), tBRed.name(), tBBlu.name(), tbBg.name(), tbInact.name(), tBBlk.name(), sbBg.name())
+         .arg(selBg.name(), bdCol.name(), hovBg.name(), edBg.name(), tCur.name(), tBBlu.lighter(115).name(), decoBorderColor().name());
+
+        for (const QString &vscPath : extRoots) {
+            if (QFile::exists(vscPath)) {
+                QSaveFile vf(vscPath);
+                if (vf.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                    vf.write(vscJson.toUtf8());
+                    vf.commit();
+                }
+            }
+        }
+    }
+
+    // 9. Sync Zen Browser Aero-Wired Chrome CSS (for any detected Zen profile)
+    if (m_syncZen) {
+        const QString zenCss = QStringLiteral(
+            "/* Auto-generated by SplashyThemeEngine (%1) */\n"
+            ":root {\n"
+            "  --splashy-bg-top: %2;\n"
+            "  --splashy-bg-bot: %3;\n"
+            "  --splashy-surface: %4;\n"
+            "  --splashy-hover: %5;\n"
+            "  --splashy-active: %6;\n"
+            "  --splashy-border: %7;\n"
+            "  --splashy-accent: %8;\n"
+            "  --splashy-blue: %9;\n"
+            "  --splashy-text: %10;\n"
+            "  --splashy-text-dim: %11;\n"
+            "  --splashy-crit: %12;\n"
+            "  --zen-primary-color: var(--splashy-accent) !important;\n"
+            "  --zen-colors-primary: var(--splashy-bg-top) !important;\n"
+            "  --zen-colors-secondary: var(--splashy-surface) !important;\n"
+            "  --zen-colors-tertiary: var(--splashy-bg-bot) !important;\n"
+            "  --zen-colors-border: color-mix(in srgb, var(--splashy-border) 50%%, transparent) !important;\n"
+            "  --zen-main-browser-background: linear-gradient(180deg, var(--splashy-bg-top) 0%%, var(--splashy-bg-bot) 100%%) !important;\n"
+            "  --zen-main-browser-background-toolbar: linear-gradient(180deg, var(--splashy-bg-top) 0%%, var(--splashy-surface) 100%%) !important;\n"
+            "  --zen-themed-toolbar-bg: var(--zen-main-browser-background-toolbar) !important;\n"
+            "  --zen-themed-toolbar-bg-transparent: var(--splashy-bg-top) !important;\n"
+            "  --toolbar-bgcolor: var(--splashy-bg-top) !important;\n"
+            "  --toolbar-color: var(--splashy-text) !important;\n"
+            "  --lwt-text-color: var(--splashy-text) !important;\n"
+            "  --toolbarbutton-icon-fill: var(--splashy-text) !important;\n"
+            "  --toolbar-field-background-color: var(--splashy-bg-bot) !important;\n"
+            "  --toolbar-field-color: var(--splashy-text) !important;\n"
+            "  --toolbar-field-focus-border-color: var(--splashy-accent) !important;\n"
+            "  --arrowpanel-background: var(--splashy-bg-bot) !important;\n"
+            "  --arrowpanel-color: var(--splashy-text) !important;\n"
+            "  --arrowpanel-border-color: color-mix(in srgb, var(--splashy-border) 72%%, transparent) !important;\n"
+            "  --panel-background: var(--splashy-bg-bot) !important;\n"
+            "  --panel-color: var(--splashy-text) !important;\n"
+            "  --menu-background-color: var(--splashy-bg-bot) !important;\n"
+            "  --menu-color: var(--splashy-text) !important;\n"
+            "}\n"
+            "#main-window, #zen-main-app-wrapper, #navigator-toolbox { background: linear-gradient(180deg, var(--splashy-bg-top) 0%%, var(--splashy-bg-bot) 100%%) !important; color: var(--splashy-text) !important; }\n"
+            "#main-window:not([sizemode=\"maximized\"]):not([sizemode=\"fullscreen\"]) #zen-main-app-wrapper {\n"
+            "  border-radius: %13px !important;\n"
+            "  outline: 1px solid color-mix(in srgb, var(--splashy-border) 62%%, transparent) !important;\n"
+            "  outline-offset: -1px !important;\n"
+            "  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;\n"
+            "}\n"
+            "panel::part(content), menupopup::part(content), .panel-subview-body, #appMenu-popup panelview, #unified-extensions-view, #protections-popup, #identity-popup { background-color: var(--splashy-bg-bot) !important; color: var(--splashy-text) !important; }\n"
+            "panel::part(content), menupopup::part(content) { border: 1px solid color-mix(in srgb, var(--splashy-border) 70%%, transparent) !important; border-radius: 11px !important; box-shadow: 0 10px 28px rgba(0,0,0,0.62) !important; }\n"
+            ".titlebar-buttonbox-container, .titlebar-buttonbox, .titlebar-button { color: var(--splashy-text) !important; fill: currentColor !important; stroke: currentColor !important; border-radius: 6px !important; }\n"
+            ".titlebar-button:hover { background-color: var(--splashy-hover) !important; }\n"
+            ".titlebar-close:hover { background-color: var(--splashy-crit) !important; color: #ffffff !important; }\n"
+            ".tabbrowser-tab .tab-background { border-radius: 9px !important; }\n"
+            ".tabbrowser-tab:hover .tab-background:not([selected]) { background-color: color-mix(in srgb, var(--splashy-hover) 62%%, transparent) !important; }\n"
+            ".tabbrowser-tab[selected=\"true\"] .tab-background {\n"
+            "  background: linear-gradient(180deg, color-mix(in srgb, var(--splashy-active) 76%%, transparent) 0%%, color-mix(in srgb, var(--splashy-hover) 82%%, transparent) 100%%) !important;\n"
+            "  border: 1px solid color-mix(in srgb, var(--splashy-accent) 55%%, transparent) !important;\n"
+            "  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;\n"
+            "}\n"
+            ".tab-close-button:hover { background-color: color-mix(in srgb, var(--splashy-crit) 60%%, transparent) !important; color: #ffffff !important; border-radius: 5px !important; }\n"
+            "#urlbar-background {\n"
+            "  border-radius: 11px !important;\n"
+            "  background: linear-gradient(180deg, color-mix(in srgb, var(--splashy-bg-top) 90%%, transparent) 0%%, color-mix(in srgb, var(--splashy-bg-bot) 95%%, transparent) 100%%) !important;\n"
+            "  border: 1px solid color-mix(in srgb, var(--splashy-border) 58%%, transparent) !important;\n"
+            "}\n"
+            "#urlbar[open] #urlbar-background, #urlbar[focused=\"true\"] #urlbar-background {\n"
+            "  border-color: color-mix(in srgb, var(--splashy-accent) 85%%, transparent) !important;\n"
+            "}\n"
+        ).arg(m_themeName, runnerBg().name(), runnerBgBottom().name(), surface().name(), panelHover().name(), panelActive().name(), decoBorderColor().name(), tBMag.name(), tBBlu.name())
+         .arg(tFg.name(), tFg2.name(), tBRed.name(), QString::number(m_decoRadius));
+
+        const QStringList zenRoots = {
+            QDir::homePath() + QStringLiteral("/.config/zen"),
+            QDir::homePath() + QStringLiteral("/.config/zen/Profiles"),
+            QDir::homePath() + QStringLiteral("/.zen"),
+            QDir::homePath() + QStringLiteral("/.zen/Profiles"),
+            QDir::homePath() + QStringLiteral("/.mozilla/zen"),
+            QDir::homePath() + QStringLiteral("/.var/app/app.zen_browser.zen/.zen"),
+            QDir::homePath() + QStringLiteral("/.var/app/app.zen_browser.zen/.config/zen"),
+            QDir::homePath() + QStringLiteral("/.var/app/io.github.zen_browser.zen/.zen"),
+            QDir::homePath() + QStringLiteral("/.var/app/io.github.zen_browser.zen/.config/zen")
+        };
+        for (const QString &zr : zenRoots) {
+            QDir d(zr);
+            if (!d.exists()) continue;
+            for (const QString &sub : d.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                const QString cssPath = d.filePath(sub + QStringLiteral("/chrome/splashy-zen.css"));
+                if (QFile::exists(cssPath)) {
+                    QSaveFile zf(cssPath);
+                    if (zf.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                        zf.write(zenCss.toUtf8());
+                        zf.commit();
+                    }
+                }
+            }
+        }
+    }
+
     return true;
 }

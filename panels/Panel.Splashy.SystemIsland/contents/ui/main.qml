@@ -10,6 +10,8 @@ PlasmoidItem {
     id: root
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    toolTipMainText: ""
+    toolTipSubText: ""
     readonly property var cfg: plasmoid.configuration
 
     SplashyThemeEngine {
@@ -25,9 +27,431 @@ PlasmoidItem {
 
     // Right Floating Panel content
     compactRepresentation: Item {
+        id: sysCompact
         Layout.preferredWidth: barRow.implicitWidth + 20
         Layout.minimumWidth: barRow.implicitWidth + 20
         Layout.fillHeight: true
+
+        function formatBatteryTime() {
+            const mins = ctrl.batteryMinutesRemaining
+            if (mins <= 0) return ""
+            const h = Math.floor(mins / 60)
+            const m = mins % 60
+            const isTr = splashyTheme.resolvedLanguage === "tr"
+            let dur = ""
+            if (h > 0 && m > 0) dur = isTr ? (h + " sa " + m + " dk") : (h + "h " + m + "m")
+            else if (h > 0) dur = isTr ? (h + " sa") : (h + "h")
+            else dur = isTr ? (m + " dk") : (m + "m")
+            const charging = ctrl.batteryStatus.toLowerCase().indexOf("charging") >= 0
+                && ctrl.batteryStatus.toLowerCase().indexOf("discharging") < 0
+            if (charging) {
+                return dur + " " + (splashyTheme.tr.hover_bat_until_full || "until full")
+            }
+            return dur + " " + (splashyTheme.tr.hover_bat_remaining || "remaining")
+        }
+
+        function localizedBtMode(mode) {
+            const isTr = splashyTheme.resolvedLanguage === "tr"
+            if (!isTr) return mode
+            return String(mode)
+                .replace("Call / Mic", "Arama / Mik")
+                .replace("Audio", "Ses")
+                .replace("Call", "Arama")
+                .replace("Input", "Giriş")
+        }
+
+        function localizedBatStatus() {
+            const s = String(ctrl.batteryStatus || "").toLowerCase()
+            if (s.indexOf("discharging") >= 0) return splashyTheme.tr.hover_bat_discharging || "Discharging"
+            if (s.indexOf("charging") >= 0) return splashyTheme.tr.hover_bat_charging || "Charging"
+            if (s.indexOf("full") >= 0) return splashyTheme.tr.hover_bat_full || "Full"
+            return ctrl.batteryStatus
+        }
+
+        Connections {
+            target: root
+            function onExpandedChanged() {
+                if (root.expanded) sysHover.hideNow()
+            }
+        }
+
+        SplashyHoverPopup {
+            id: sysHover
+            theme: splashyTheme
+            location: Plasmoid.location
+            minCardWidth: 230
+            maxCardWidth: 330
+            contentWidth: {
+                if (activeTag === "audio") return 260
+                if (activeTag === "wifi") return 235
+                if (activeTag === "bluetooth") return 275
+                return 245
+            }
+            contentHeight: {
+                if (activeTag === "audio") return audioHoverCol.implicitHeight
+                if (activeTag === "wifi") return wifiHoverCol.implicitHeight
+                if (activeTag === "bluetooth") return btHoverCol.implicitHeight
+                return batHoverCol.implicitHeight
+            }
+
+            onAboutToShow: ctrl.refreshHoverDetails()
+
+            // 1. Audio Hover: Volume + Output & Input Devices
+            ColumnLayout {
+                id: audioHoverCol
+                visible: sysHover.activeTag === "audio"
+                width: parent.width
+                spacing: 7
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Kirigami.Icon { Layout.preferredWidth: 16; Layout.preferredHeight: 16; source: ctrl.audioIconName }
+                    Text {
+                        text: splashyTheme.tr.cc_audio || "Audio"
+                        color: splashyTheme.text
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize + 1
+                        font.bold: true
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: ctrl.muted ? (splashyTheme.tr.common_muted || "Muted") : (ctrl.volume + "%")
+                        color: ctrl.muted ? splashyTheme.muted : splashyTheme.runnerAccent
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize + 1
+                        font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 4
+                    radius: 2
+                    color: splashyTheme.withAlpha(splashyTheme.panelHover, 0.7)
+                    Rectangle {
+                        height: parent.height
+                        radius: 2
+                        width: ctrl.muted ? 0 : Math.min(parent.width, parent.width * (ctrl.volume / 100.0))
+                        color: ctrl.volume > 100 ? splashyTheme.warning : splashyTheme.runnerAccent
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; height: 1; color: splashyTheme.withAlpha(splashyTheme.panelSeparatorColor, 0.55) }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text {
+                        text: splashyTheme.tr.hover_audio_output || "Output"
+                        color: splashyTheme.muted
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(8, splashyTheme.baseFontSize - 2)
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: ctrl.defaultOutputName.length > 0 ? ctrl.defaultOutputName : "—"
+                        color: splashyTheme.textSecondary
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize
+                        elide: Text.ElideRight
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: splashyTheme.tr.hover_audio_input || "Input"
+                            color: splashyTheme.muted
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(8, splashyTheme.baseFontSize - 2)
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: ctrl.micMuted ? (splashyTheme.tr.common_muted || "Muted") : (ctrl.micVolume + "%")
+                            color: ctrl.micMuted ? splashyTheme.muted : splashyTheme.textSecondary
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(8, splashyTheme.baseFontSize - 2)
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: ctrl.defaultInputName.length > 0 ? ctrl.defaultInputName : "—"
+                        color: splashyTheme.textSecondary
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            // 2. Wi-Fi Hover: Status, SSID, Signal, IP
+            ColumnLayout {
+                id: wifiHoverCol
+                visible: sysHover.activeTag === "wifi"
+                width: parent.width
+                spacing: 7
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Kirigami.Icon { Layout.preferredWidth: 16; Layout.preferredHeight: 16; source: ctrl.wifiIconName }
+                    Text {
+                        text: "Wi-Fi"
+                        color: splashyTheme.text
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize + 1
+                        font.bold: true
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: !ctrl.wifiEnabled
+                            ? (splashyTheme.tr.common_off || "Off")
+                            : (ctrl.wifiName.length > 0 ? (splashyTheme.tr.hover_connected || "Connected") : (splashyTheme.tr.hover_disconnected || "Disconnected"))
+                        color: (ctrl.wifiEnabled && ctrl.wifiName.length > 0) ? splashyTheme.runnerAccent : splashyTheme.muted
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                        font.bold: true
+                    }
+                }
+
+                Rectangle { visible: ctrl.wifiEnabled && ctrl.wifiName.length > 0; Layout.fillWidth: true; height: 1; color: splashyTheme.withAlpha(splashyTheme.panelSeparatorColor, 0.55) }
+
+                ColumnLayout {
+                    visible: ctrl.wifiEnabled && ctrl.wifiName.length > 0
+                    Layout.fillWidth: true
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.fillWidth: true
+                            text: ctrl.wifiName
+                            color: splashyTheme.text
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            text: ctrl.wifiSignal + "%"
+                            color: splashyTheme.textSecondary
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        height: 4
+                        radius: 2
+                        color: splashyTheme.withAlpha(splashyTheme.panelHover, 0.7)
+                        Rectangle {
+                            height: parent.height
+                            radius: 2
+                            width: parent.width * Math.max(0, Math.min(1, ctrl.wifiSignal / 100.0))
+                            color: splashyTheme.runnerAccent
+                        }
+                    }
+                    Text {
+                        visible: ctrl.wifiIp.length > 0
+                        text: "IP: " + ctrl.wifiIp
+                        color: splashyTheme.muted
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                    }
+                }
+            }
+
+            // 3. Bluetooth Hover: Connected Devices + Connection Modes + Battery
+            ColumnLayout {
+                id: btHoverCol
+                visible: sysHover.activeTag === "bluetooth"
+                width: parent.width
+                spacing: 7
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Kirigami.Icon { Layout.preferredWidth: 16; Layout.preferredHeight: 16; source: ctrl.bluetoothIconName }
+                    Text {
+                        text: "Bluetooth"
+                        color: splashyTheme.text
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize + 1
+                        font.bold: true
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: !ctrl.bluetoothEnabled
+                            ? (splashyTheme.tr.common_off || "Off")
+                            : (ctrl.connectedBluetoothDevices.length > 0
+                                ? (ctrl.connectedBluetoothDevices.length + " " + (splashyTheme.tr.hover_bt_connected_short || "connected"))
+                                : (splashyTheme.tr.common_on || "On"))
+                        color: ctrl.bluetoothConnected ? splashyTheme.runnerAccent : splashyTheme.muted
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                        font.bold: true
+                    }
+                }
+
+                Rectangle { visible: ctrl.bluetoothEnabled; Layout.fillWidth: true; height: 1; color: splashyTheme.withAlpha(splashyTheme.panelSeparatorColor, 0.55) }
+
+                Repeater {
+                    model: ctrl.bluetoothEnabled ? ctrl.connectedBluetoothDevices : []
+                    ColumnLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 3
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Kirigami.Icon { Layout.preferredWidth: 15; Layout.preferredHeight: 15; source: modelData.icon || "bluetooth-connected" }
+                            Text {
+                                Layout.fillWidth: true
+                                text: modelData.name || ""
+                                color: splashyTheme.text
+                                font.family: splashyTheme.monoFont
+                                font.pixelSize: splashyTheme.baseFontSize
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Rectangle {
+                                visible: Number(modelData.battery) >= 0
+                                Layout.preferredWidth: btBatLbl.implicitWidth + 10
+                                Layout.preferredHeight: 17
+                                radius: 5
+                                color: Number(modelData.battery) <= 20
+                                    ? splashyTheme.withAlpha(splashyTheme.critical, 0.35)
+                                    : splashyTheme.withAlpha(splashyTheme.panelActive, 0.65)
+                                border.width: 1
+                                border.color: Number(modelData.battery) <= 20
+                                    ? splashyTheme.withAlpha(splashyTheme.critical, 0.7)
+                                    : splashyTheme.withAlpha(splashyTheme.runnerBorderColor, 0.55)
+                                Text {
+                                    id: btBatLbl
+                                    anchors.centerIn: parent
+                                    text: Number(modelData.battery) + "%"
+                                    color: Number(modelData.battery) <= 20 ? splashyTheme.critical : splashyTheme.text
+                                    font.family: splashyTheme.monoFont
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                }
+                            }
+                        }
+
+                        Flow {
+                            visible: modelData.modes && modelData.modes.length > 0
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 21
+                            spacing: 4
+                            Repeater {
+                                model: modelData.modes || []
+                                Rectangle {
+                                    required property string modelData
+                                    width: modeLbl.implicitWidth + 10
+                                    height: 16
+                                    radius: 4
+                                    color: splashyTheme.withAlpha(splashyTheme.runnerAccent, 0.20)
+                                    border.width: 1
+                                    border.color: splashyTheme.withAlpha(splashyTheme.runnerAccent, 0.45)
+                                    Text {
+                                        id: modeLbl
+                                        anchors.centerIn: parent
+                                        text: sysCompact.localizedBtMode(modelData)
+                                        color: splashyTheme.textSecondary
+                                        font.family: splashyTheme.monoFont
+                                        font.pixelSize: 8
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    visible: ctrl.bluetoothEnabled && ctrl.connectedBluetoothDevices.length === 0
+                    text: splashyTheme.tr.hover_bt_none || "No devices connected"
+                    color: splashyTheme.muted
+                    font.family: splashyTheme.monoFont
+                    font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                }
+            }
+
+            // 4. Battery Hover: Percent, Status, Remaining Time, Watts, Power Profile
+            ColumnLayout {
+                id: batHoverCol
+                visible: sysHover.activeTag === "battery"
+                width: parent.width
+                spacing: 7
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Kirigami.Icon { Layout.preferredWidth: 16; Layout.preferredHeight: 16; source: ctrl.batteryIconName }
+                    Text {
+                        text: splashyTheme.tr.cc_battery_prefix || "Battery"
+                        color: splashyTheme.text
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize + 1
+                        font.bold: true
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: ctrl.batteryPercent + "%"
+                        color: ctrl.batteryPercent <= 20 ? splashyTheme.critical : splashyTheme.runnerAccent
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize + 1
+                        font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 4
+                    radius: 2
+                    color: splashyTheme.withAlpha(splashyTheme.panelHover, 0.7)
+                    Rectangle {
+                        height: parent.height
+                        radius: 2
+                        width: parent.width * Math.max(0, Math.min(1, ctrl.batteryPercent / 100.0))
+                        color: ctrl.batteryPercent <= 20 ? splashyTheme.critical : splashyTheme.runnerAccent
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; height: 1; color: splashyTheme.withAlpha(splashyTheme.panelSeparatorColor, 0.55) }
+
+                Text {
+                    text: sysCompact.localizedBatStatus() + (sysCompact.formatBatteryTime().length > 0 ? (" · " + sysCompact.formatBatteryTime()) : "")
+                    color: splashyTheme.textSecondary
+                    font.family: splashyTheme.monoFont
+                    font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        visible: ctrl.batteryPowerWatts > 0.1
+                        text: ctrl.batteryPowerWatts.toFixed(1) + " W"
+                        color: splashyTheme.muted
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: (splashyTheme.tr.cc_power_profile || "Power Mode") + ": " + ctrl.powerProfile
+                        color: splashyTheme.muted
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                    }
+                }
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -35,87 +459,213 @@ PlasmoidItem {
             radius: Math.max(6, splashyTheme.panelCornerRadius - 4)
             color: root.expanded
                 ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.7)
-                : (pillMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.7) : "transparent")
+                : ((audioZoneMa.containsMouse || wifiZoneMa.containsMouse || btZoneMa.containsMouse || batZoneMa.containsMouse || pwrZoneMa.containsMouse)
+                    ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.55)
+                    : "transparent")
             Behavior on color { ColorAnimation { duration: 120 } }
 
             Row {
                 id: barRow
                 anchors.centerIn: parent
-                spacing: 11
+                spacing: 4
 
-                Row {
-                    spacing: 4
+                // Audio zone
+                Rectangle {
+                    id: audioZone
+                    width: audioInnerRow.implicitWidth + 8
+                    height: 28
+                    radius: Math.max(5, splashyTheme.panelCornerRadius - 5)
                     anchors.verticalCenter: parent.verticalCenter
+                    color: audioZoneMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.75) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
+                    Row {
+                        id: audioInnerRow
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Kirigami.Icon {
+                            width: 17; height: 17
+                            source: ctrl.audioIconName
+                            opacity: ctrl.muted ? 0.5 : 1.0
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Text {
+                            text: ctrl.volume + "%"
+                            color: ctrl.muted ? splashyTheme.muted : splashyTheme.text
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        id: audioZoneMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: if (!root.expanded) sysHover.enter("audio", audioZone)
+                        onExited: sysHover.leave("audio")
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.MiddleButton) {
+                                ctrl.toggleMute()
+                            } else {
+                                sysHover.hideNow()
+                                ctrl.refreshNow()
+                                root.expanded = !root.expanded
+                            }
+                        }
+                        onWheel: wheel => {
+                            ctrl.setVolume(ctrl.volume + (wheel.angleDelta.y > 0 ? 5 : -5))
+                        }
+                    }
+                }
+
+                // Wi-Fi zone
+                Rectangle {
+                    id: wifiZone
+                    width: 26
+                    height: 28
+                    radius: Math.max(5, splashyTheme.panelCornerRadius - 5)
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: wifiZoneMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.75) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
                     Kirigami.Icon {
+                        anchors.centerIn: parent
                         width: 17; height: 17
-                        source: ctrl.muted ? "audio-volume-muted" : "audio-volume-high"
-                        opacity: ctrl.muted ? 0.5 : 1.0
-                        anchors.verticalCenter: parent.verticalCenter
+                        source: ctrl.wifiIconName
+                        opacity: ctrl.wifiEnabled ? 1.0 : 0.65
                     }
-                    Text {
-                        text: ctrl.volume + "%"
-                        color: ctrl.muted ? splashyTheme.muted : splashyTheme.text
-                        font.family: splashyTheme.monoFont
-                        font.pixelSize: splashyTheme.baseFontSize
-                        anchors.verticalCenter: parent.verticalCenter
+
+                    MouseArea {
+                        id: wifiZoneMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: if (!root.expanded) sysHover.enter("wifi", wifiZone)
+                        onExited: sysHover.leave("wifi")
+                        onClicked: {
+                            sysHover.hideNow()
+                            ctrl.refreshNow()
+                            root.expanded = !root.expanded
+                        }
                     }
                 }
 
-                Kirigami.Icon {
-                    width: 17; height: 17
-                    source: "network-wireless"
-                    opacity: ctrl.wifiEnabled ? 1.0 : 0.35
+                // Bluetooth zone
+                Rectangle {
+                    id: btZone
+                    width: 26
+                    height: 28
+                    radius: Math.max(5, splashyTheme.panelCornerRadius - 5)
                     anchors.verticalCenter: parent.verticalCenter
+                    color: btZoneMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.75) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        width: 16; height: 16
+                        source: ctrl.bluetoothIconName
+                        opacity: ctrl.bluetoothEnabled ? 1.0 : 0.55
+                    }
+
+                    MouseArea {
+                        id: btZoneMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: if (!root.expanded) sysHover.enter("bluetooth", btZone)
+                        onExited: sysHover.leave("bluetooth")
+                        onClicked: {
+                            sysHover.hideNow()
+                            ctrl.refreshNow()
+                            root.expanded = !root.expanded
+                        }
+                    }
                 }
 
-                Kirigami.Icon {
-                    visible: ctrl.bluetoothEnabled
-                    width: 16; height: 16
-                    source: "bluetooth"
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                Row {
+                // Battery zone
+                Rectangle {
+                    id: batZone
                     visible: ctrl.batteryPresent
-                    spacing: 4
+                    width: batInnerRow.implicitWidth + 8
+                    height: 28
+                    radius: Math.max(5, splashyTheme.panelCornerRadius - 5)
                     anchors.verticalCenter: parent.verticalCenter
+                    color: batZoneMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.75) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
+                    Row {
+                        id: batInnerRow
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Kirigami.Icon {
+                            width: 17; height: 17
+                            source: ctrl.batteryIconName
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Text {
+                            text: ctrl.batteryPercent + "%"
+                            color: ctrl.batteryPercent <= 20 ? splashyTheme.critical : splashyTheme.textSecondary
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        id: batZoneMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        property int wheelAccum: 0
+                        onEntered: if (!root.expanded) sysHover.enter("battery", batZone)
+                        onExited: { wheelAccum = 0; sysHover.leave("battery") }
+                        onWheel: wheel => {
+                            wheelAccum += wheel.angleDelta.y
+                            if (Math.abs(wheelAccum) >= 60) {
+                                ctrl.stepPowerProfile(wheelAccum > 0 ? 1 : -1)
+                                wheelAccum = 0
+                            }
+                            wheel.accepted = true
+                        }
+                        onClicked: {
+                            sysHover.hideNow()
+                            ctrl.refreshNow()
+                            root.expanded = !root.expanded
+                        }
+                    }
+                }
+
+                // Power button zone
+                Rectangle {
+                    id: pwrZone
+                    width: 26
+                    height: 28
+                    radius: Math.max(5, splashyTheme.panelCornerRadius - 5)
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: pwrZoneMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.75) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
                     Kirigami.Icon {
+                        anchors.centerIn: parent
                         width: 17; height: 17
-                        source: "battery"
-                        anchors.verticalCenter: parent.verticalCenter
+                        source: "system-shutdown"
                     }
-                    Text {
-                        text: ctrl.batteryPercent + "%"
-                        color: ctrl.batteryPercent <= 20 ? splashyTheme.critical : splashyTheme.textSecondary
-                        font.family: splashyTheme.monoFont
-                        font.pixelSize: splashyTheme.baseFontSize
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
 
-                Kirigami.Icon {
-                    width: 17; height: 17
-                    source: "system-shutdown"
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-
-            MouseArea {
-                id: pillMa
-                anchors.fill: parent
-                hoverEnabled: true
-                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                cursorShape: Qt.PointingHandCursor
-                onClicked: mouse => {
-                    if (mouse.button === Qt.MiddleButton) {
-                        ctrl.toggleMute()
-                    } else {
-                        ctrl.refreshNow()
-                        root.expanded = !root.expanded
+                    MouseArea {
+                        id: pwrZoneMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: sysHover.hideNow()
+                        onClicked: {
+                            sysHover.hideNow()
+                            ctrl.refreshNow()
+                            root.expanded = !root.expanded
+                        }
                     }
-                }
-                onWheel: wheel => {
-                    ctrl.setVolume(ctrl.volume + (wheel.angleDelta.y > 0 ? 5 : -5))
                 }
             }
         }
@@ -265,7 +815,7 @@ PlasmoidItem {
                                     Rectangle {
                                         Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 16
                                         color: splashyTheme.withAlpha(splashyTheme.panelBg, 0.55)
-                                        Kirigami.Icon { anchors.centerIn: parent; width: 17; height: 17; source: "network-wireless"; opacity: ctrl.wifiEnabled ? 1 : 0.45 }
+                                        Kirigami.Icon { anchors.centerIn: parent; width: 17; height: 17; source: ctrl.wifiIconName; opacity: ctrl.wifiEnabled ? 1 : 0.65 }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
@@ -339,7 +889,7 @@ PlasmoidItem {
                                     Rectangle {
                                         Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 16
                                         color: splashyTheme.withAlpha(splashyTheme.panelBg, 0.55)
-                                        Kirigami.Icon { anchors.centerIn: parent; width: 17; height: 17; source: "bluetooth"; opacity: ctrl.bluetoothEnabled ? 1 : 0.45 }
+                                        Kirigami.Icon { anchors.centerIn: parent; width: 17; height: 17; source: ctrl.bluetoothIconName; opacity: ctrl.bluetoothEnabled ? 1 : 0.65 }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
@@ -594,7 +1144,7 @@ PlasmoidItem {
                         SplashySlider {
                             Layout.fillWidth: true
                             theme: splashyTheme
-                            iconName: ctrl.muted ? "audio-volume-muted" : "audio-volume-high"
+                            iconName: ctrl.audioIconName
                             value: ctrl.volume
                             from: 0
                             to: 120
@@ -619,7 +1169,7 @@ PlasmoidItem {
                             visible: ctrl.brightnessAvailable
                             Layout.fillWidth: true
                             theme: splashyTheme
-                            iconName: "brightness-high"
+                            iconName: ctrl.brightnessIconName
                             value: ctrl.brightness
                             from: 5
                             to: 100

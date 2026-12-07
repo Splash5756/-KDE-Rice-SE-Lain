@@ -1,0 +1,48 @@
+# Splashy Suite — Wired Lain Terminal Theme for Alacritty
+# Matched to App.Splashy.Runner Aero-Wired translucent purple glass + semantic 16-color palette
+# Synced live by App.Splashy.ThemeManager (~/.config/alacritty/themes/splashy.toml)
+
+[window]
+opacity = 0.88
+blur = true
+padding = { x = 12, y = 10 }
+
+[font]
+normal = { family = "DejaVu Sans Mono", style = "Regular" }
+bold = { family = "DejaVu Sans Mono", style = "Bold" }
+
+[colors]
+draw_bold_text_with_bright_colors = true
+
+[colors.primary]
+background = "#150f22"
+foreground = "#e6e2ee"
+dim_foreground = "#a8a2b6"
+
+[colors.cursor]
+text = "#150f22"
+cursor = "#dad2e7"
+
+[colors.selection]
+text = "#f2eff8"
+background = "#4d3e66"
+
+[colors.normal]
+black = "#2d253d"
+red = "#b84a5e"
+green = "#7f9e96"
+yellow = "#b8a6c4"
+blue = "#6c86b8"
+magenta = "#9578b8"
+cyan = "#7aa0ba"
+white = "#bcb6c9"
+
+[colors.bright]
+black = "#766d8a"
+red = "#d46378"
+green = "#9fbdb5"
+yellow = "#d6c8e0"
+blue = "#8da8db"
+magenta = "#b599d6"
+cyan = "#9ec2db"
+white = "#f2eff8"

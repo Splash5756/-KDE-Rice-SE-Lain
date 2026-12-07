@@ -1,29 +1,28 @@
 #!/usr/bin/env python3
 # splashy-managed-cmd
-# Wired — Serial Experiments Lain / Splashy Suite vibrant theme-aware system fetch
-import colorsys, os, platform, re, shutil, socket, subprocess, xml.etree.ElementTree as ET
+# Wired — Serial Experiments Lain / Splashy Suite theme-aware Fastfetch launcher & fetch
+import json, os, platform, re, shutil, socket, subprocess, sys, xml.etree.ElementTree as ET
 
 R = "\033[0m"
 B = "\033[1m"
-D = "\033[2m"
 
-def hex_to_rgb(h):
-    h = (h or "#e87ea1").lstrip("#")
+def hex_to_rgb(h, fallback=(248, 142, 178)):
+    h = (h or "").lstrip("#")
     if len(h) != 6:
-        return (232, 126, 161)
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+        return fallback
+    try:
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    except ValueError:
+        return fallback
 
 def rgb_fg(rgb):
     return f"\033[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m"
 
-def rgb_bg(rgb):
-    return f"\033[48;2;{rgb[0]};{rgb[1]};{rgb[2]}m"
-
 def hex_fg(h):
     return rgb_fg(hex_to_rgb(h))
 
-def hex_bg(h):
-    return rgb_bg(hex_to_rgb(h))
+def rgb_ansi_code(rgb):
+    return f"38;2;{rgb[0]};{rgb[1]};{rgb[2]}"
 
 def lerp_rgb(c1, c2, t):
     t = max(0.0, min(1.0, t))
@@ -33,7 +32,41 @@ def lerp_rgb(c1, c2, t):
         int(c1[2] + (c2[2] - c1[2]) * t),
     )
 
-# Load active Splashy theme palette
+def find_asset(name):
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.expanduser(f"~/.local/share/splashy/assets/{name}"),
+        os.path.abspath(os.path.join(script_dir, "..", "assets", name)),
+        os.path.abspath(os.path.join(os.getcwd(), "shared", "assets", name)),
+    ]
+    for p in candidates:
+        if os.path.exists(p):
+            return p
+    return ""
+
+# Parse CLI flags
+mode = "portrait"  # portrait | navi | image | classic
+extra_ff_args = []
+for arg in sys.argv[1:]:
+    if arg in ("-h", "--help"):
+        print("Usage: wired [--portrait | --navi | --image | --classic] [fastfetch args...]")
+        print("  --portrait   Lain Bayer-dithered Braille ASCII portrait + fastfetch (default)")
+        print("  --navi       Copland/Navi ASCII emblem + fastfetch")
+        print("  --image      Full theme-tinted PNG portrait via Kitty/Sixel + fastfetch")
+        print("  --classic    Built-in zero-dependency Python fetch (no fastfetch required)")
+        sys.exit(0)
+    elif arg == "--navi":
+        mode = "navi"
+    elif arg == "--portrait":
+        mode = "portrait"
+    elif arg == "--image":
+        mode = "image"
+    elif arg == "--classic":
+        mode = "classic"
+    else:
+        extra_ff_args.append(arg)
+
+# Load active Splashy theme palette & <wired> colors
 cols = {
     "text": "#ede6f7",
     "textSecondary": "#c4b5d9",
@@ -42,7 +75,6 @@ cols = {
     "border": "#6d5980",
     "borderStrong": "#b59ec9",
 }
-ramp = ["#372f44", "#594169", "#8c5383", "#c46b95", "#e87ea1", "#d4a5ff", "#8be9fd"]
 theme_name = "Wired Lain"
 wired_cfg = {}
 cfg_path = os.path.expanduser("~/.config/splashy/theme.xml")
@@ -60,114 +92,276 @@ if os.path.exists(cfg_path):
                 k = c.attrib.get("key", "").strip()
                 if k and c.text:
                     cols[k] = c.text.strip()
-            rm = pal.find("ramp")
-            if rm is not None and rm.text:
-                parts = [p.strip() for p in rm.text.split(",") if p.strip()]
-                if parts:
-                    ramp = parts
         wel = root.find("wired")
         if wel is not None:
             wired_cfg = dict(wel.attrib)
     except Exception:
         pass
 
-# Choose a rich, vibrant multi-tone palette tuned to the active theme
 tl = theme_name.lower()
 if "crt" in tl or "green" in tl or "matrix" in tl:
-    GRAD_TOP    = (110, 255, 175)  # Neon mint
-    GRAD_MID    = (55,  225, 130)  # Phosphor green
-    GRAD_BOT    = (30,  165, 145)  # Cyber teal
-    HALO_HI     = (45,  145, 95)
-    HALO_LO     = (24,  88,  60)
-    C_ROSE      = rgb_fg((110, 255, 175))
-    C_MAG       = rgb_fg((80,  235, 195))
-    C_VIO       = rgb_fg((150, 255, 125))
-    C_CYAN      = rgb_fg((95,  240, 235))
-    C_GOLD      = rgb_fg((210, 250, 115))
-    C_PEACH     = rgb_fg((140, 230, 165))
-    SWATCHES    = ["#18583c", "#2d915f", "#37e182", "#6effaf", "#5ef0eb", "#96ff7d", "#d2fa73"]
+    GRAD_TOP, GRAD_MID, GRAD_BOT = (110, 255, 175), (55, 225, 130), (30, 165, 145)
+    HALO_HI, HALO_LO, ACC_RGB = (45, 145, 95), (24, 88, 60), (95, 240, 235)
 elif "amber" in tl or "gold" in tl or "orange" in tl:
-    GRAD_TOP    = (255, 214, 112)  # Warm gold
-    GRAD_MID    = (255, 162, 76)   # CRT amber
-    GRAD_BOT    = (235, 98,  84)   # Sunset coral
-    HALO_HI     = (168, 95,  48)
-    HALO_LO     = (102, 54,  30)
-    C_ROSE      = rgb_fg((255, 140, 105))
-    C_MAG       = rgb_fg((255, 178, 92))
-    C_VIO       = rgb_fg((255, 214, 112))
-    C_CYAN      = rgb_fg((245, 232, 165))
-    C_GOLD      = rgb_fg((255, 196, 75))
-    C_PEACH     = rgb_fg((240, 118, 95))
-    SWATCHES    = ["#66361e", "#a85f30", "#eb6254", "#ffa24c", "#ffd670", "#f5e8a5", "#ff8c69"]
+    GRAD_TOP, GRAD_MID, GRAD_BOT = (255, 214, 112), (255, 162, 76), (235, 98, 84)
+    HALO_HI, HALO_LO, ACC_RGB = (168, 95, 48), (102, 54, 30), (245, 232, 165)
 elif "aero" in tl or "glass" in tl or "blue" in tl or "cyan" in tl:
-    GRAD_TOP    = (145, 235, 255)  # Ice cyan
-    GRAD_MID    = (88,  185, 255)  # Aero sky
-    GRAD_BOT    = (132, 136, 255)  # Periwinkle
-    HALO_HI     = (64,  118, 178)
-    HALO_LO     = (40,  72,  122)
-    C_ROSE      = rgb_fg((145, 235, 255))
-    C_MAG       = rgb_fg((132, 156, 255))
-    C_VIO       = rgb_fg((175, 160, 255))
-    C_CYAN      = rgb_fg((100, 245, 235))
-    C_GOLD      = rgb_fg((165, 220, 255))
-    C_PEACH     = rgb_fg((110, 200, 255))
-    SWATCHES    = ["#28487a", "#4076b2", "#58b9ff", "#91ebff", "#64f5eb", "#8488ff", "#afa0ff"]
+    GRAD_TOP, GRAD_MID, GRAD_BOT = (145, 235, 255), (88, 185, 255), (132, 136, 255)
+    HALO_HI, HALO_LO, ACC_RGB = (64, 118, 178), (40, 72, 122), (100, 245, 235)
 elif "mono" in tl:
-    GRAD_TOP    = (248, 248, 252)
-    GRAD_MID    = (196, 200, 212)
-    GRAD_BOT    = (142, 146, 162)
-    HALO_HI     = (108, 112, 126)
-    HALO_LO     = (72,  75,  86)
-    C_ROSE      = rgb_fg((245, 245, 250))
-    C_MAG       = rgb_fg((212, 216, 226))
-    C_VIO       = rgb_fg((186, 190, 204))
-    C_CYAN      = rgb_fg((228, 232, 242))
-    C_GOLD      = rgb_fg((200, 204, 216))
-    C_PEACH     = rgb_fg((172, 176, 190))
-    SWATCHES    = ["#3a3d46", "#585c68", "#7a8090", "#a0a6b8", "#c4c8d4", "#e0e4ee", "#f8f8fc"]
+    GRAD_TOP, GRAD_MID, GRAD_BOT = (248, 248, 252), (196, 200, 212), (142, 146, 162)
+    HALO_HI, HALO_LO, ACC_RGB = (108, 112, 126), (72, 75, 86), (228, 232, 242)
 else:
-    # Default Serial Experiments Lain / Copland Wired palette (Rose-Pink -> Orchid -> Cyber Violet)
-    GRAD_TOP    = (248, 142, 178)  # Bright Lain Navi rose-pink
-    GRAD_MID    = (220, 108, 162)  # Copland orchid-rose
-    GRAD_BOT    = (166, 114, 238)  # Wired neon violet
-    HALO_HI     = (146, 78,  124)  # Halftone magenta shadow
-    HALO_LO     = (86,  52,  92)   # Deep plum aura
-    C_ROSE      = rgb_fg((244, 134, 172))
-    C_MAG       = rgb_fg((214, 124, 238))
-    C_VIO       = rgb_fg((172, 144, 252))
-    C_CYAN      = rgb_fg((126, 224, 246))
-    C_GOLD      = rgb_fg((248, 206, 134))
-    C_PEACH     = rgb_fg((246, 158, 142))
-    SWATCHES    = ["#56345c", "#924e7c", "#dc6ca2", "#f88eb2", "#d67cee", "#ac90fc", "#7ee0f6"]
+    # Default Wired Lain: ghostly silver-white -> ash-lavender -> deep purple + steel-blue accent
+    GRAD_TOP, GRAD_MID, GRAD_BOT = (230, 226, 240), (158, 146, 181), (107, 88, 138)
+    HALO_HI, HALO_LO, ACC_RGB = (110, 102, 128), (61, 55, 74), (127, 156, 207)
 
-# Apply custom <wired .../> overrides from theme.xml / App.Splashy.ThemeManager
 if wired_cfg:
-    if wired_cfg.get("gradTop"): GRAD_TOP = hex_to_rgb(wired_cfg["gradTop"])
-    if wired_cfg.get("gradMid"): GRAD_MID = hex_to_rgb(wired_cfg["gradMid"])
-    if wired_cfg.get("gradBot"): GRAD_BOT = hex_to_rgb(wired_cfg["gradBot"])
-    if wired_cfg.get("haloHi"):  HALO_HI  = hex_to_rgb(wired_cfg["haloHi"])
-    if wired_cfg.get("haloLo"):  HALO_LO  = hex_to_rgb(wired_cfg["haloLo"])
-    if wired_cfg.get("accent"):  C_CYAN   = hex_fg(wired_cfg["accent"])
-    C_ROSE  = rgb_fg(GRAD_TOP)
-    C_MAG   = rgb_fg(GRAD_MID)
-    C_VIO   = rgb_fg(GRAD_BOT)
-    C_PEACH = rgb_fg(lerp_rgb(GRAD_TOP, GRAD_MID, 0.45))
-    C_GOLD  = rgb_fg(lerp_rgb(GRAD_TOP, (255, 240, 180), 0.35))
-    SWATCHES = [
-        wired_cfg.get("haloLo",  "#56345c"),
-        wired_cfg.get("haloHi",  "#924e7c"),
-        wired_cfg.get("gradMid", "#dc6ca2"),
-        wired_cfg.get("gradTop", "#f88eb2"),
-        wired_cfg.get("gradBot", "#a672ee"),
-        wired_cfg.get("accent",  "#7ee0f6"),
-        cols.get("text", "#ede6f7"),
-    ]
+    if wired_cfg.get("gradTop"): GRAD_TOP = hex_to_rgb(wired_cfg["gradTop"], GRAD_TOP)
+    if wired_cfg.get("gradMid"): GRAD_MID = hex_to_rgb(wired_cfg["gradMid"], GRAD_MID)
+    if wired_cfg.get("gradBot"): GRAD_BOT = hex_to_rgb(wired_cfg["gradBot"], GRAD_BOT)
+    if wired_cfg.get("haloHi"):  HALO_HI  = hex_to_rgb(wired_cfg["haloHi"], HALO_HI)
+    if wired_cfg.get("haloLo"):  HALO_LO  = hex_to_rgb(wired_cfg["haloLo"], HALO_LO)
+    if wired_cfg.get("accent"):  ACC_RGB  = hex_to_rgb(wired_cfg["accent"], ACC_RGB)
 
+def row_gradient(y, total):
+    t = y / max(1, total - 1)
+    if t < 0.5:
+        return lerp_rgb(GRAD_TOP, GRAD_MID, t * 2.0)
+    return lerp_rgb(GRAD_MID, GRAD_BOT, (t - 0.5) * 2.0)
+
+def colorize_portrait_lines(lines):
+    out = []
+    tot = len(lines)
+    for y, row in enumerate(lines):
+        base = row_gradient(y, tot)
+        # Subtle horizontal cyber-tint sweep across the portrait
+        buf = []
+        w = max(1, len(row))
+        cur_c = ""
+        for x, ch in enumerate(row):
+            if ch == " " or ch == "\u2800":
+                if cur_c:
+                    buf.append(R)
+                    cur_c = ""
+                buf.append(" ")
+            else:
+                # Count Braille bits to give denser hair/outline brighter highlights & sparse face softer midtone
+                cp = ord(ch)
+                density = bin(cp - 0x2800).count("1") / 8.0 if 0x2800 <= cp <= 0x28FF else 0.8
+                c_rgb = lerp_rgb(lerp_rgb(HALO_HI, base, 0.45 + 0.55 * density), ACC_RGB, 0.10 * (x / w))
+                col_seq = rgb_fg(c_rgb) + (B if density >= 0.72 else "")
+                if col_seq != cur_c:
+                    buf.append(R + col_seq)
+                    cur_c = col_seq
+                buf.append(ch)
+        if cur_c:
+            buf.append(R)
+        out.append("".join(buf))
+    return out
+
+def colorize_navi_lines(lines):
+    out = []
+    tot = len(lines)
+    for y, row in enumerate(lines):
+        base = row_gradient(y, tot)
+        cmap = {
+            "@": rgb_fg(base) + B,
+            "#": rgb_fg(lerp_rgb(base, HALO_HI, 0.32)),
+            ":": rgb_fg(lerp_rgb(HALO_HI, base, 0.25)),
+            ".": rgb_fg(HALO_LO),
+        }
+        buf, cur = [], ""
+        for ch in row:
+            c = cmap.get(ch, "")
+            if c != cur:
+                buf.append(R if not c else (R + c))
+                cur = c
+            buf.append(ch)
+        if cur:
+            buf.append(R)
+        out.append("".join(buf))
+    return out
+
+FALLBACK_NAVI = [
+    "                #@@.                ",
+    "             :#@@@@@#::             ",
+    "      #@@: #@@@@@@@@@@@@: #@@#      ",
+    "    #@@@@ @@@@#     :#@@@@:@@@@#    ",
+    "  :@@@@:.@@@#         .@@@@ :@@@@   ",
+    ".@@@#:  #@@#  .#@@@@#   @@@:  :#@@# ",
+    "@@@.    @@@   @@@@@@@#  :@@@    #@@@",
+    "@@@     @@@   @@@@@@@#  .@@@    :@@@",
+    "#@@@    @@@.  :@@@@@@   #@@@    @@@:",
+    "  @@@@: :@@@:          #@@@  #@@@#  ",
+    "   :@@@@::@@@@:      :@@@@:#@@@@:   ",
+    " @@@ #@@@ :@@@@@:  #@@@@@ :@@@: @@# ",
+    " :::        .:@@@  @@@:         ::. ",
+    "              @@@  @@#              ",
+    "              @@@  @@#              ",
+    "      :@@:    @@@  @@#    :@@       ",
+    "      .#@@@@@@@@:  #@@@@@@@@#       ",
+    "         ##@@##     :#@@@#:         ",
+]
+
+def load_colored_art(art_mode):
+    if art_mode == "portrait":
+        p = find_asset("lain-portrait.txt")
+        if p:
+            raw = [l.rstrip("\n") for l in open(p, encoding="utf-8") if l.strip("\n")]
+            if raw:
+                return colorize_portrait_lines(raw)
+    p = find_asset("navi-logo.txt")
+    if p:
+        raw = [l.rstrip("\n") for l in open(p, encoding="utf-8") if l.strip("\n")]
+        if raw:
+            return colorize_navi_lines(raw)
+    return colorize_navi_lines(FALLBACK_NAVI)
+
+def make_tinted_png(src_png, dst_png):
+    try:
+        from PIL import Image
+        import numpy as np
+        im = Image.open(src_png).convert("RGBA")
+        arr = np.array(im)
+        h, w = arr.shape[:2]
+        # Vertical 3-stop gradient matching active <wired> theme
+        t = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+        top = np.array(GRAD_TOP, dtype=np.float32)
+        mid = np.array(GRAD_MID, dtype=np.float32)
+        bot = np.array(GRAD_BOT, dtype=np.float32)
+        grad = np.where(t < 0.5, top + (mid - top) * (t * 2.0), mid + (bot - mid) * ((t - 0.5) * 2.0))
+        arr[:, :, 0] = np.clip(grad[:, 0:1], 0, 255).astype(np.uint8)
+        arr[:, :, 1] = np.clip(grad[:, 1:2], 0, 255).astype(np.uint8)
+        arr[:, :, 2] = np.clip(grad[:, 2:3], 0, 255).astype(np.uint8)
+        Image.fromarray(arr, "RGBA").save(dst_png)
+        return dst_png
+    except Exception:
+        return src_png
+
+def run_fastfetch():
+    ff_bin = shutil.which("fastfetch")
+    if not ff_bin:
+        return False
+
+    cache_dir = os.path.expanduser("~/.cache/splashy")
+    os.makedirs(cache_dir, exist_ok=True)
+    cfg_file = os.path.join(cache_dir, "wired-fastfetch.jsonc")
+
+    # Semantic category colors (no random mixing!):
+    #   System (OS/Kernel/Uptime/Pkgs)  -> Silver-Gray
+    #   Environment (Shell/DE/Term)     -> Steel Wired Blue
+    #   Hardware (CPU/GPU/RAM/Disk/Pwr) -> Wired Lavender-Purple
+    #   Alert / Rare Accent             -> Sparse Lain Crimson
+    c_sys  = rgb_ansi_code(hex_to_rgb(cols.get("textSecondary", "#bcb4c9")))
+    c_env  = rgb_ansi_code(ACC_RGB)                                            # Steel Blue
+    c_hw   = rgb_ansi_code(lerp_rgb(GRAD_MID, (165, 136, 208), 0.5))           # Wired Purple
+    c_red  = rgb_ansi_code(hex_to_rgb(cols.get("critical", "#c44b64")))        # Sparse Crimson (alerts / single mark)
+    c_top  = rgb_ansi_code(GRAD_TOP)
+    c_txt  = rgb_ansi_code(hex_to_rgb(cols.get("text", "#e8e0f5")))
+    c_brd  = rgb_ansi_code(hex_to_rgb(cols.get("border", "#685e77")))
+
+    logo_cfg = {"padding": {"top": 0, "left": 2, "right": 3}}
+    use_png = False
+    if mode == "image":
+        png_src = find_asset("lain-ascii-portrait.png")
+        if png_src:
+            tinted = make_tinted_png(png_src, os.path.join(cache_dir, "lain-tinted.png"))
+            term_prog = (os.environ.get("TERM_PROGRAM", "") + " " + os.environ.get("TERM", "")).lower()
+            if any(k in term_prog for k in ("kitty", "ghostty", "wezterm")):
+                logo_type = "kitty"
+            else:
+                logo_type = "sixel"
+            logo_cfg.update({"type": logo_type, "source": tinted, "width": 34, "height": 22})
+            use_png = True
+
+    if not use_png:
+        ansi_lines = load_colored_art("navi" if mode == "navi" else "portrait")
+        logo_path = os.path.join(cache_dir, "wired-logo.ansi")
+        with open(logo_path, "w", encoding="utf-8") as f:
+            f.write("\n".join(ansi_lines) + "\n")
+        logo_cfg.update({"type": "file-raw", "source": logo_path})
+
+    user = os.environ.get("USER", "lain")
+    host = socket.gethostname()
+    user_shell = os.path.basename(os.environ.get("SHELL", "bash"))
+    mut_rgb = hex_to_rgb(cols.get("muted", "#857b96"))
+    brd_rgb = hex_to_rgb(cols.get("border", "#685e77"))
+    red_rgb = hex_to_rgb(cols.get("critical", "#c44b64"))
+    pur_rgb = lerp_rgb(GRAD_MID, (165, 136, 208), 0.5)
+    rule_top = f"{rgb_fg(brd_rgb)}╭{'─' * 15}{rgb_fg(GRAD_MID)}{'─' * 15}{rgb_fg(brd_rgb)}{'─' * 15}╮{R}"
+    rule_bot = f"{rgb_fg(brd_rgb)}╰{'─' * 15}{rgb_fg(GRAD_MID)}{'─' * 15}{rgb_fg(brd_rgb)}{'─' * 15}╯{R}"
+    header = (
+        f"{rgb_fg(red_rgb)}◈ {rgb_fg(GRAD_TOP)}{B}{user}{rgb_fg(mut_rgb)}@{rgb_fg(pur_rgb)}{B}{host}{R}"
+        f"   {rgb_fg(brd_rgb)}[{rgb_fg(ACC_RGB)}WIRED{rgb_fg(brd_rgb)}//{rgb_fg(GRAD_TOP)}NAVI{rgb_fg(brd_rgb)}]{R}"
+    )
+    sep = f" {rgb_fg(brd_rgb)}│{R} "
+
+    ff_conf = {
+        "logo": logo_cfg,
+        "display": {
+            "separator": sep,
+            "color": {
+                "keys": c_sys,
+                "title": c_top,
+                "output": c_txt,
+                "separator": c_brd,
+            },
+            "bar": {
+                "char": {"elapsed": "█", "total": "░"},
+                "border": {"left": "[", "right": "]"},
+                "color": {"elapsed": c_env, "total": c_brd, "border": c_brd},
+                "width": 10,
+            },
+            "percent": {
+                "type": 3,
+                "color": {"green": c_env, "yellow": c_hw, "red": c_red},
+            },
+        },
+        "modules": [
+            {"type": "custom", "format": header},
+            {"type": "custom", "format": rule_top},
+            # Group 1 — System (Silver-Gray)
+            {"type": "os",       "key": "◆ OS    ", "keyColor": c_sys},
+            {"type": "kernel",   "key": "◆ Kernel", "keyColor": c_sys},
+            {"type": "uptime",   "key": "◆ Uptime", "keyColor": c_sys},
+            {"type": "packages", "key": "◆ Pkgs  ", "keyColor": c_sys},
+            # Group 2 — Environment (Steel Wired Blue)
+            {"type": "custom",   "key": "▸ Shell ", "keyColor": c_env, "format": user_shell},
+            {"type": "de",       "key": "▸ DE    ", "keyColor": c_env},
+            {"type": "terminal", "key": "▸ Term  ", "keyColor": c_env},
+            # Group 3 — Hardware (Wired Lavender-Purple; bars turn crimson only >=80%)
+            {"type": "cpu",      "key": "▣ CPU   ", "keyColor": c_hw, "showPeCoreCount": False},
+            {"type": "gpu",      "key": "▣ GPU   ", "keyColor": c_hw, "format": "{2}"},
+            {"type": "memory",   "key": "▣ RAM   ", "keyColor": c_hw, "percent": {"type": 3}},
+            {"type": "disk",     "key": "▣ Disk /", "keyColor": c_hw, "folders": "/", "percent": {"type": 3}},
+            {"type": "battery",  "key": "▣ Power ", "keyColor": c_hw},
+            # Group 4 — Identity (Crisp White + single sparse crimson mark)
+            {"type": "custom",   "key": "✦ Theme ", "keyColor": c_top, "format": f"{rgb_fg(GRAD_TOP)}{B}{theme_name}{R}"},
+            {"type": "custom",   "key": "◇ Node  ", "keyColor": c_top, "format": f"{rgb_fg(ACC_RGB)}wired://{rgb_fg(GRAD_TOP)}{user}{rgb_fg(mut_rgb)}@{rgb_fg(pur_rgb)}{host}{R}"},
+            {"type": "custom",   "format": rule_bot},
+            "break",
+            {"type": "colors", "symbol": "circle", "paddingLeft": 2},
+        ],
+    }
+
+    with open(cfg_file, "w", encoding="utf-8") as f:
+        json.dump(ff_conf, f, indent=2, ensure_ascii=False)
+
+    cmd = [ff_bin, "--config", cfg_file] + extra_ff_args
+    return subprocess.call(cmd) == 0
+
+if mode != "classic" and run_fastfetch():
+    sys.exit(0)
+
+# Fallback zero-dependency built-in Python fetch
 C_TXT = hex_fg(cols.get("text", "#ede6f7"))
 C_SEC = hex_fg(cols.get("textSecondary", "#c4b5d9"))
 C_MUT = hex_fg(cols.get("muted", "#8e7fa6"))
 C_BRD = hex_fg(cols.get("border", "#6d5980"))
-C_ACC = C_ROSE
+C_ROSE, C_MAG, C_VIO, C_CYAN = rgb_fg(GRAD_TOP), rgb_fg(GRAD_MID), rgb_fg(GRAD_BOT), rgb_fg(ACC_RGB)
+C_GOLD = rgb_fg(lerp_rgb(GRAD_TOP, (255, 240, 180), 0.35))
+C_PEACH = rgb_fg(lerp_rgb(GRAD_TOP, GRAD_MID, 0.45))
 
 def read_first(path, default=""):
     try:
@@ -176,15 +370,12 @@ def read_first(path, default=""):
     except Exception:
         return default
 
-def mini_bar(pct, width=10):
+def mini_bar(pct, width=8):
     pct = max(0.0, min(100.0, pct))
     filled = int(round(pct / 100.0 * width))
-    bar_rgb = lerp_rgb(GRAD_TOP, GRAD_BOT, pct / 100.0)
-    return f"{C_BRD}[{rgb_fg(bar_rgb)}{'█' * filled}{C_BRD}{'░' * (width - filled)}]{R}"
+    return f"{C_BRD}[{rgb_fg(lerp_rgb(GRAD_TOP, GRAD_BOT, pct/100.0))}{'█'*filled}{C_BRD}{'░'*(width-filled)}]{R}"
 
-# System info
-user = os.environ.get("USER", "lain")
-host = socket.gethostname()
+user, host = os.environ.get("USER", "lain"), socket.gethostname()
 os_name = platform.system()
 for line in read_first("/etc/os-release").splitlines():
     if line.startswith("PRETTY_NAME="):
@@ -195,96 +386,26 @@ up_s = int(float(read_first("/proc/uptime", "0").split()[0]))
 up_h, up_m = divmod(up_s // 60, 60)
 up_d, up_h = divmod(up_h, 24)
 uptime = (f"{up_d}d " if up_d else "") + f"{up_h}h {up_m}m"
-
 cpu = platform.processor() or "Unknown"
 for line in read_first("/proc/cpuinfo").splitlines():
     if line.lower().startswith("model name"):
-        cpu = re.sub(r"\s+", " ", line.split(":", 1)[1].strip())
-        cpu = re.sub(r"\(R\)|\(TM\)|CPU\s+", "", cpu).strip()
+        cpu = re.sub(r"\(R\)|\(TM\)|CPU\s+", "", re.sub(r"\s+", " ", line.split(":", 1)[1].strip())).strip()
         break
 cores = os.cpu_count() or 1
-
 mem_tot = mem_avail = 0
 for line in read_first("/proc/meminfo").splitlines():
-    if line.startswith("MemTotal:"):
-        mem_tot = int(line.split()[1])
-    elif line.startswith("MemAvailable:"):
-        mem_avail = int(line.split()[1])
-if mem_tot:
-    mem_used = mem_tot - mem_avail
-    mem_pct = mem_used * 100.0 / mem_tot
-    ram = f"{mem_used/1048576:.2f} / {mem_tot/1048576:.2f} GiB  {mini_bar(mem_pct, 8)} {C_SEC}{mem_pct:.0f}%{R}"
-else:
-    ram = "N/A"
-
+    if line.startswith("MemTotal:"): mem_tot = int(line.split()[1])
+    elif line.startswith("MemAvailable:"): mem_avail = int(line.split()[1])
+ram = f"{(mem_tot-mem_avail)/1048576:.2f} / {mem_tot/1048576:.2f} GiB  {mini_bar((mem_tot-mem_avail)*100/mem_tot)}" if mem_tot else "N/A"
 disk = shutil.disk_usage("/")
 disk_pct = disk.used * 100.0 / disk.total if disk.total else 0.0
-disk_str = f"{disk.used/1073741824:.1f} / {disk.total/1073741824:.1f} GiB  {mini_bar(disk_pct, 8)} {C_SEC}{disk_pct:.0f}%{R}"
+disk_str = f"{disk.used/1073741824:.1f} / {disk.total/1073741824:.1f} GiB  {mini_bar(disk_pct)}"
 shell = os.path.basename(os.environ.get("SHELL", "bash"))
 de = os.environ.get("XDG_CURRENT_DESKTOP", "KDE Plasma")
-session = os.environ.get("XDG_SESSION_TYPE", "").capitalize()
-de_str = f"{de} ({session}) · {shell}" if session else f"{de} · {shell}"
 
-gpu = ""
-try:
-    out = subprocess.check_output(["lspci"], text=True, stderr=subprocess.DEVNULL)
-    gpus = [l.split(": ", 1)[1] for l in out.splitlines() if "VGA" in l or "3D controller" in l]
-    if gpus:
-        gpu = re.sub(r"\s*\(rev [^)]+\)", "", gpus[-1])
-        if len(gpu) > 46:
-            gpu = gpu[:45] + "…"
-except Exception:
-    pass
-
-raw_art = [
-    "               :@@:               ",
-    "          ..::::##::::..          ",
-    "       .:::::########:::::.       ",
-    "     :#@@##@@@@@@@@@@@@##@@#:     ",
-    "  .#@@#::#@@###@@@@###@@#::#@@#.  ",
-    " #@@::::#@@##@@@@@@@@##@@#::::@@# ",
-    "#@# .:::@@@#@@@@@@@@@@#@@@:::. #@#",
-    ":@@..:::@@@#@@@@@@@@@@#@@@:::..@@:",
-    " :@@#:::#@@##@@@@@@@@##@@#:::#@@: ",
-    "  .:#@@##:@@@@######@@@@:##@@#:.  ",
-    " #@@  .#@#:##@@#::#@@##:#@#.  @@# ",
-    "  .     .::::@@#.:#@@::::.     .  ",
-    "           ..@@: .:@@..           ",
-    "      .@#    @@:  :@@    #@.      ",
-    "      .@@:..:@@.  .@@:..:@@.      ",
-    "       .#@@@@#:    :#@@@@#.       ",
-]
-
-def row_gradient(y, total):
-    t = y / max(1, total - 1)
-    if t < 0.5:
-        return lerp_rgb(GRAD_TOP, GRAD_MID, t * 2.0)
-    return lerp_rgb(GRAD_MID, GRAD_BOT, (t - 0.5) * 2.0)
-
-def colorize_row(row, y, total):
-    base = row_gradient(y, total)
-    c_core = rgb_fg(base) + B
-    c_edge = rgb_fg(lerp_rgb(base, HALO_HI, 0.35))
-    c_mid  = rgb_fg(lerp_rgb(HALO_HI, base, 0.25))
-    c_aura = rgb_fg(HALO_LO)
-    cmap = {"@": c_core, "#": c_edge, ":": c_mid, ".": c_aura}
-    out, cur = [], ""
-    for ch in row:
-        c = cmap.get(ch, "")
-        if c != cur:
-            out.append(R if not c else (R + c))
-            cur = c
-        out.append(ch)
-    if cur:
-        out.append(R)
-    return "  " + "".join(out)
-
-art = [colorize_row(r, i, len(raw_art)) for i, r in enumerate(raw_art)]
-
-swatch_dots = " ".join(f"{hex_fg(c)}██{R}" for c in SWATCHES)
-rule = f"{rgb_fg(GRAD_TOP)}╭{'─' * 14}{rgb_fg(GRAD_MID)}{'─' * 14}{rgb_fg(GRAD_BOT)}{'─' * 14}╮{R}"
-foot = f"{rgb_fg(GRAD_BOT)}╰{'─' * 14}{rgb_fg(GRAD_MID)}{'─' * 14}{rgb_fg(GRAD_TOP)}{'─' * 14}╯{R}"
-
+art = ["  " + l for l in load_colored_art("portrait")]
+rule = f"{C_ROSE}╭{'─' * 14}{C_MAG}{'─' * 14}{C_VIO}{'─' * 14}╮{R}"
+foot = f"{C_VIO}╰{'─' * 14}{C_MAG}{'─' * 14}{C_ROSE}{'─' * 14}╯{R}"
 def kv(icon, col, label, val):
     return f" {col}{icon} {B}{label:<6}{R} {C_BRD}│{R} {C_TXT}{val}{R}"
 
@@ -294,21 +415,18 @@ info = [
     kv("◆", C_ROSE,  "OS",     os_name),
     kv("▸", C_MAG,   "Kernel", kernel),
     kv("◷", C_VIO,   "Uptime", uptime),
-    kv("◈", C_CYAN,  "DE/SH",  de_str),
+    kv("◈", C_CYAN,  "DE/SH",  f"{de} · {shell}"),
     kv("▣", C_GOLD,  "CPU",    f"{cpu} {C_SEC}({cores}T){R}"),
-    kv("◧", C_PEACH, "GPU",    gpu or "Integrated"),
     kv("◉", C_ROSE,  "RAM",    ram),
     kv("▤", C_CYAN,  "Disk /", disk_str),
-    kv("✦", C_MAG,   "Theme",  f"{C_ACC}{B}{theme_name}{R}"),
+    kv("✦", C_MAG,   "Theme",  f"{C_ROSE}{B}{theme_name}{R}"),
     kv("◇", C_VIO,   "Node",   f"{C_CYAN}wired://{C_ROSE}{user}{C_MUT}@{C_VIO}{host}{R}"),
     foot,
-    "",
-    f"   {swatch_dots}",
 ]
 
 print()
 for i in range(max(len(art), len(info))):
-    left = art[i] if i < len(art) else (" " * 36)
+    left = art[i] if i < len(art) else (" " * 40)
     right = info[i] if i < len(info) else ""
     print(f"{left}   {right}")
 print()

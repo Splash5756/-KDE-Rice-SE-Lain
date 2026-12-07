@@ -365,14 +365,34 @@ STATUS_ICONS = {
         <path d="M6 11.5a6 6 0 0 0 12 0" stroke="{{iconMuted}}" stroke-width="1.5"/>
         <line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="{{iconAccent}}" stroke-width="1.8"/>
     """),
-    "network-wireless": (['network-wireless-connected-100', 'network-wireless-connected-75', 'network-wireless-signal-excellent', 'network-wireless-signal-good'], """
-        <path d="M3.5 9.5a12.5 12.5 0 0 1 17 0" stroke="{{iconPrimary}}" stroke-width="1.6"/>
-        <path d="M6.8 13a8 8 0 0 1 10.4 0" stroke="{{iconAccent}}" stroke-width="1.6"/>
-        <circle cx="12" cy="17.2" r="1.4" fill="{{iconAccent}}"/>
+    "network-wireless": (['network-wireless-connected-100', 'network-wireless-signal-excellent'], """
+        <path d="M2.8 8.8a13.5 13.5 0 0 1 18.4 0" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M6.2 12.2a8.8 8.8 0 0 1 11.6 0" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M9.5 15.4a4.2 4.2 0 0 1 5 0" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <circle cx="12" cy="18.6" r="1.35" fill="{{iconAccent}}"/>
     """),
-    "network-wireless-disconnected": (['network-wireless-offline', 'network-wireless-disabled'], """
-        <path d="M3.5 9.5a12.5 12.5 0 0 1 17 0" stroke="{{iconMuted}}" stroke-width="1.5"/>
-        <line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+    "network-wireless-connected-75": (['network-wireless-connected-50', 'network-wireless-signal-good', 'network-wireless-signal-ok'], """
+        <path d="M2.8 8.8a13.5 13.5 0 0 1 18.4 0" stroke="{{iconMuted}}" stroke-width="1.3" stroke-opacity="0.45"/>
+        <path d="M6.2 12.2a8.8 8.8 0 0 1 11.6 0" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M9.5 15.4a4.2 4.2 0 0 1 5 0" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <circle cx="12" cy="18.6" r="1.35" fill="{{iconAccent}}"/>
+    """),
+    "network-wireless-connected-25": (['network-wireless-signal-low', 'network-wireless-signal-weak'], """
+        <path d="M2.8 8.8a13.5 13.5 0 0 1 18.4 0" stroke="{{iconMuted}}" stroke-width="1.3" stroke-opacity="0.35"/>
+        <path d="M6.2 12.2a8.8 8.8 0 0 1 11.6 0" stroke="{{iconMuted}}" stroke-width="1.3" stroke-opacity="0.45"/>
+        <path d="M9.5 15.4a4.2 4.2 0 0 1 5 0" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <circle cx="12" cy="18.6" r="1.35" fill="{{iconAccent}}"/>
+    """),
+    "network-wireless-disconnected": (['network-wireless-offline', 'network-wireless-acquiring', 'network-wireless-signal-none'], """
+        <path d="M2.8 8.8a13.5 13.5 0 0 1 18.4 0" stroke="{{iconMuted}}" stroke-width="1.4" stroke-dasharray="2 2"/>
+        <path d="M6.2 12.2a8.8 8.8 0 0 1 11.6 0" stroke="{{iconMuted}}" stroke-width="1.4"/>
+        <line x1="12" y1="14" x2="12" y2="17" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <circle cx="12" cy="19.5" r="1.0" fill="{{iconAccent}}"/>
+    """),
+    "network-wireless-disabled": (['network-wireless-off'], """
+        <path d="M2.8 8.8a13.5 13.5 0 0 1 18.4 0" stroke="{{iconMuted}}" stroke-width="1.4" stroke-opacity="0.65"/>
+        <path d="M6.2 12.2a8.8 8.8 0 0 1 11.6 0" stroke="{{iconMuted}}" stroke-width="1.4" stroke-opacity="0.65"/>
+        <line x1="4" y1="4" x2="20" y2="20" stroke="{{iconAccent}}" stroke-width="1.8"/>
     """),
     "network-wired": (['network-wired-activated'], """
         <rect x="8.5" y="3.5" width="7" height="5.5" rx="1" stroke="{{iconAccent}}" stroke-width="1.6"/>
@@ -380,27 +400,63 @@ STATUS_ICONS = {
         <rect x="14.5" y="15" width="6.5" height="5.5" rx="1" stroke="{{iconPrimary}}" stroke-width="1.6"/>
         <path d="M12 9v3M6.2 15v-3h11.6v3" stroke="{{iconMuted}}" stroke-width="1.5"/>
     """),
-    "bluetooth": (['bluetooth-active', 'network-bluetooth', 'network-bluetooth-activated'], """
+    "bluetooth": (['bluetooth-active', 'network-bluetooth'], """
         <polyline points="7.5,7.5 16.5,16 12,20 12,4 16.5,8 7.5,16.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    """),
+    "bluetooth-connected": (['network-bluetooth-activated'], """
+        <polyline points="7.5,7.5 16.5,16 12,20 12,4 16.5,8 7.5,16.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <circle cx="4.5" cy="12" r="1.3" fill="{{iconAccent}}"/>
+        <circle cx="19.5" cy="12" r="1.3" fill="{{iconAccent}}"/>
     """),
     "bluetooth-disabled": (['network-bluetooth-inactive'], """
         <polyline points="7.5,7.5 16.5,16 12,20 12,4 16.5,8 7.5,16.5" stroke="{{iconMuted}}" stroke-width="1.4"/>
         <line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
     """),
-    "battery": (['battery-full', 'battery-good', 'battery-100', 'battery-080'], """
-        <rect x="3" y="7" width="16" height="10" rx="1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
-        <line x1="21" y1="10" x2="21" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
-        <rect x="5.5" y="9.5" width="11" height="5" fill="{{iconAccent}}"/>
+    "battery": (['battery-full', 'battery-100'], """
+        <rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
+        <rect x="5" y="9.2" width="11.8" height="5.6" rx="0.8" fill="{{iconAccent}}"/>
     """),
-    "battery-charging": (['battery-full-charging', 'battery-good-charging', 'battery-low-charging'], """
-        <rect x="3" y="7" width="16" height="10" rx="1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
-        <line x1="21" y1="10" x2="21" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
-        <polyline points="11.5,8.5 8.5,12.2 12,12.2 10.5,15.5 14,11.6 10.8,11.6" stroke="{{iconAccent}}" stroke-width="1.4"/>
+    "battery-good": (['battery-080', 'battery-060'], """
+        <rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
+        <rect x="5" y="9.2" width="8.5" height="5.6" rx="0.8" fill="{{iconAccent}}"/>
     """),
-    "battery-low": (['battery-caution', 'battery-empty', 'battery-020'], """
-        <rect x="3" y="7" width="16" height="10" rx="1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
-        <line x1="21" y1="10" x2="21" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
-        <rect x="5.5" y="9.5" width="3" height="5" fill="{{iconAccent}}"/>
+    "battery-low": (['battery-040'], """
+        <rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
+        <rect x="5" y="9.2" width="5" height="5.6" rx="0.8" fill="{{iconAccent}}"/>
+    """),
+    "battery-caution": (['battery-020'], """
+        <rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconAccent}}" stroke-width="1.8"/>
+        <rect x="5" y="9.2" width="2.4" height="5.6" rx="0.6" fill="{{iconAccent}}"/>
+        <line x1="14.5" y1="9.2" x2="14.5" y2="12.6" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <circle cx="14.5" cy="14.7" r="0.8" fill="{{iconAccent}}"/>
+    """),
+    "battery-empty": (['battery-000'], """
+        <rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconMuted}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconMuted}}" stroke-width="1.8"/>
+        <line x1="11" y1="9" x2="11" y2="12.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <circle cx="11" cy="14.8" r="0.85" fill="{{iconAccent}}"/>
+    """),
+    "battery-charging": (['battery-full-charging', 'battery-100-charging'], """
+        <rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconAccent}}" stroke-width="1.8"/>
+        <rect x="5" y="9.2" width="11.8" height="5.6" rx="0.8" fill="{{iconPrimary}}" fill-opacity="0.35"/>
+        <polyline points="11.8,8.3 8.8,12.2 11.6,12.2 10.2,15.7 13.6,11.6 10.8,11.6" stroke="{{iconAccent}}" stroke-width="1.5"/>
+    """),
+    "battery-good-charging": (['battery-080-charging', 'battery-060-charging'], """
+        <rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
+        <rect x="5" y="9.2" width="8" height="5.6" rx="0.8" fill="{{iconPrimary}}" fill-opacity="0.35"/>
+        <polyline points="11.8,8.3 8.8,12.2 11.6,12.2 10.2,15.7 13.6,11.6 10.8,11.6" stroke="{{iconAccent}}" stroke-width="1.5"/>
+    """),
+    "battery-low-charging": (['battery-040-charging', 'battery-020-charging', 'battery-caution-charging'], """
+        <rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
+        <rect x="5" y="9.2" width="3.8" height="5.6" rx="0.8" fill="{{iconPrimary}}" fill-opacity="0.35"/>
+        <polyline points="12.2,8.3 9.2,12.2 12,12.2 10.6,15.7 14,11.6 11.2,11.6" stroke="{{iconAccent}}" stroke-width="1.5"/>
     """),
     "notifications": (['preferences-desktop-notification-bell', 'notification-active'], """
         <path d="M6 16.5h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
@@ -410,19 +466,69 @@ STATUS_ICONS = {
         <path d="M6 16.5h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4z" stroke="{{iconMuted}}" stroke-width="1.5"/>
         <line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
     """),
-    "redshift-status-on": (['night-light', 'redshift-status-off', 'weather-clear-night'], """
+    "redshift-status-on": (['night-light', 'redshift-status-off'], """
         <path d="M16.5 14.5A6.2 6.2 0 0 1 9.5 7.5a6.5 6.5 0 1 0 7 7z" stroke="{{iconAccent}}" stroke-width="1.6"/>
         <circle cx="16.5" cy="7.5" r="1.1" fill="{{iconPrimary}}"/>
     """),
-    "brightness-high": (['display-brightness', 'brightness-low'], """
-        <circle cx="12" cy="12" r="4" stroke="{{iconAccent}}" stroke-width="1.6"/>
-        <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+    "brightness-low": (['display-brightness-low-symbolic', 'video-display-brightness-low'], """
+        <circle cx="12" cy="12" r="3.2" stroke="{{iconMuted}}" stroke-width="1.6"/>
+        <path d="M12 5.2v1.6M12 17.2v1.6M5.2 12h1.6M17.2 12h1.6" stroke="{{iconMuted}}" stroke-width="1.4"/>
+    """),
+    "brightness-medium": (['display-brightness-medium-symbolic', 'display-brightness-symbolic'], """
+        <circle cx="12" cy="12" r="3.8" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M12 8.2a3.8 3.8 0 0 1 0 7.6z" fill="{{iconAccent}}" opacity="0.7"/>
+        <path d="M12 3.8v2M12 18.2v2M3.8 12h2M18.2 12h2M6.3 6.3l1.3 1.3M16.4 16.4l1.3 1.3M17.7 6.3l-1.3 1.3M7.6 16.4l-1.3 1.3" stroke="{{iconPrimary}}" stroke-width="1.4"/>
+    """),
+    "brightness-high": (['display-brightness', 'display-brightness-high-symbolic', 'video-display-brightness-high'], """
+        <circle cx="12" cy="12" r="4.1" fill="{{iconAccent}}" fill-opacity="0.32" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <circle cx="12" cy="12" r="1.8" fill="{{iconPrimary}}"/>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M18.7 5.3l-1.9 1.9M7.2 16.8l-1.9 1.9" stroke="{{iconPrimary}}" stroke-width="1.6"/>
     """),
     "power-profile": (['speedometer', 'battery-profile-performance'], """
         <path d="M13 3L5.5 13.5H12L11 21L18.5 10.5H12L13 3z" stroke="{{iconAccent}}" stroke-width="1.6"/>
     """),
-    "weather-clouds": (['weather-many-clouds', 'weather-few-clouds', 'weather-clear', 'weather-showers'], """
-        <path d="M7.5 17.5h9.5a3.5 3.5 0 0 0 .5-6.95A5 5 0 0 0 8 9.2 3.8 3.8 0 0 0 7.5 17.5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    "weather-clear": ([], """
+        <circle cx="12" cy="12" r="4.2" stroke="{{iconAccent}}" stroke-width="1.7"/>
+        <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+    """),
+    "weather-clear-night": ([], """
+        <path d="M17.2 14.5A6.4 6.4 0 0 1 9.5 6.8a6.8 6.8 0 1 0 7.7 7.7z" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <circle cx="16.8" cy="6.8" r="1.0" fill="{{iconPrimary}}"/>
+        <circle cx="19.2" cy="10.2" r="0.7" fill="{{iconMuted}}"/>
+    """),
+    "weather-few-clouds": ([], """
+        <circle cx="9" cy="9" r="3" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <path d="M9 3.6v1.4M3.6 9H5M5.2 5.2l1 1M12.8 5.2l-1 1" stroke="{{iconMuted}}" stroke-width="1.3"/>
+        <path d="M8.5 18.2h9a3.2 3.2 0 0 0 .4-6.35A4.6 4.6 0 0 0 9 10.7a3.4 3.4 0 0 0-.5 7.5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    """),
+    "weather-few-clouds-night": ([], """
+        <path d="M11.8 8.8A3.8 3.8 0 0 1 7.2 4.2a4.2 4.2 0 1 0 4.6 4.6z" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <path d="M8.5 18.2h9a3.2 3.2 0 0 0 .4-6.35A4.6 4.6 0 0 0 9 10.7a3.4 3.4 0 0 0-.5 7.5z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+    """),
+    "weather-clouds": (['weather-many-clouds', 'weather-overcast'], """
+        <path d="M7 17.8h10a3.5 3.5 0 0 0 .5-6.95A5 5 0 0 0 8 9.5a3.8 3.8 0 0 0-1 8.3z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <path d="M14.5 9.2A3.2 3.2 0 0 1 19 11.4" stroke="{{iconMuted}}" stroke-width="1.3"/>
+    """),
+    "weather-fog": (['weather-mist'], """
+        <path d="M7.5 13.5h9a3 3 0 0 0 .4-5.95A4.3 4.3 0 0 0 8.5 6.6a3.3 3.3 0 0 0-1 6.9z" stroke="{{iconPrimary}}" stroke-width="1.5"/>
+        <line x1="4.5" y1="16.5" x2="19.5" y2="16.5" stroke="{{iconAccent}}" stroke-width="1.5"/>
+        <line x1="6.5" y1="19.5" x2="17.5" y2="19.5" stroke="{{iconMuted}}" stroke-width="1.4"/>
+    """),
+    "weather-showers": (['weather-rain', 'weather-showers-scattered'], """
+        <path d="M7 14.5h10a3.2 3.2 0 0 0 .4-6.35A4.6 4.6 0 0 0 8.5 7.2a3.5 3.5 0 0 0-1.5 7.3z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <line x1="8.5" y1="17" x2="7.2" y2="20.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="12.5" y1="17" x2="11.2" y2="20.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="16.5" y1="17" x2="15.2" y2="20.5" stroke="{{iconAccent}}" stroke-width="1.6"/>
+    """),
+    "weather-snow": ([], """
+        <path d="M7 14.5h10a3.2 3.2 0 0 0 .4-6.35A4.6 4.6 0 0 0 8.5 7.2a3.5 3.5 0 0 0-1.5 7.3z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <circle cx="8" cy="18.2" r="1.05" fill="{{iconAccent}}"/>
+        <circle cx="12" cy="19.6" r="1.05" fill="{{iconAccent}}"/>
+        <circle cx="16" cy="18.2" r="1.05" fill="{{iconAccent}}"/>
+    """),
+    "weather-storm": ([], """
+        <path d="M7 14h10a3.2 3.2 0 0 0 .4-6.35A4.6 4.6 0 0 0 8.5 6.7a3.5 3.5 0 0 0-1.5 7.3z" stroke="{{iconPrimary}}" stroke-width="1.6"/>
+        <polyline points="12.8,14 10,18 12.6,18 11.2,21.5" stroke="{{iconAccent}}" stroke-width="1.7"/>
     """),
     "user-identity": (['system-users', 'preferences-desktop-user', 'im-user'], """
         <circle cx="12" cy="8.2" r="3.6" stroke="{{iconAccent}}" stroke-width="1.6"/>

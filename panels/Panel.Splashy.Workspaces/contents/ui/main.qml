@@ -6,12 +6,15 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
+import org.kde.pipewire as PipeWire
 import "splashy"
 
 PlasmoidItem {
     id: root
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    toolTipMainText: ""
+    toolTipSubText: ""
     preferredRepresentation: fullRepresentation
 
     readonly property var cfg: plasmoid.configuration
@@ -69,6 +72,53 @@ PlasmoidItem {
             if (isDesktopCurrent(i)) return i
         }
         return 0
+    }
+
+    function windowsOnDesktop(desktopId) {
+        const _rev = root.occupiedRev
+        if (_rev < 0) return []
+        const target = String(desktopId)
+        const list = []
+        for (let r = 0; r < allTasks.count; ++r) {
+            const idx = allTasks.index(r, 0)
+            if (!Boolean(allTasks.data(idx, TaskManager.AbstractTasksModel.IsWindow))) continue
+            const onAll = Boolean(allTasks.data(idx, TaskManager.AbstractTasksModel.IsOnAllVirtualDesktops))
+            let match = onAll
+            if (!match) {
+                const vds = allTasks.data(idx, TaskManager.AbstractTasksModel.VirtualDesktops)
+                if (vds && vds.length !== undefined) {
+                    for (let j = 0; j < vds.length; ++j) {
+                        if (String(vds[j]) === target) {
+                            match = true
+                            break
+                        }
+                    }
+                }
+            }
+            if (!match) continue
+            const winIds = allTasks.data(idx, TaskManager.AbstractTasksModel.WinIdList)
+            const uuid = (winIds && winIds.length > 0) ? String(winIds[0]) : ""
+            const geom = allTasks.data(idx, TaskManager.AbstractTasksModel.Geometry)
+            const scr = allTasks.data(idx, TaskManager.AbstractTasksModel.ScreenGeometry)
+            let rx = 0.08, ry = 0.08, rw = 0.84, rh = 0.84, hasGeom = false
+            if (geom && scr && scr.width > 0 && scr.height > 0 && geom.width > 0 && geom.height > 0) {
+                rx = Math.max(0.0, Math.min(0.9, (geom.x - scr.x) / scr.width))
+                ry = Math.max(0.0, Math.min(0.9, (geom.y - scr.y) / scr.height))
+                rw = Math.max(0.14, Math.min(1.0 - rx, geom.width / scr.width))
+                rh = Math.max(0.14, Math.min(1.0 - ry, geom.height / scr.height))
+                hasGeom = true
+            }
+            list.push({
+                winId: uuid,
+                title: String(allTasks.data(idx, Qt.DisplayRole) || ""),
+                appName: String(allTasks.data(idx, TaskManager.AbstractTasksModel.AppName) || ""),
+                icon: allTasks.data(idx, Qt.DecorationRole),
+                isActive: Boolean(allTasks.data(idx, TaskManager.AbstractTasksModel.IsActive)),
+                isMinimized: Boolean(allTasks.data(idx, TaskManager.AbstractTasksModel.IsMinimized)),
+                rx: rx, ry: ry, rw: rw, rh: rh, hasGeom: hasGeom
+            })
+        }
+        return list
     }
 
     function windowCountOnDesktop(desktopId) {
@@ -129,6 +179,229 @@ PlasmoidItem {
         Layout.fillHeight: true
         implicitWidth: root.hiddenSingle ? 0 : (barRow.implicitWidth + 14)
         implicitHeight: 36
+
+        property int hoveredDeskIdx: -1
+        property var hoveredDeskWindows: []
+
+        function refreshHoveredDesktop() {
+            if (hoveredDeskIdx < 0 || hoveredDeskIdx >= root.desktopCount) {
+                hoveredDeskWindows = []
+                return
+            }
+            hoveredDeskWindows = root.windowsOnDesktop(root.desktopIdAt(hoveredDeskIdx))
+        }
+
+        SplashyHoverPopup {
+            id: wsHover
+            theme: splashyTheme
+            location: Plasmoid.location
+            cardPadding: 9
+            minCardWidth: 218
+            maxCardWidth: 240
+            contentWidth: 204
+            contentHeight: wsPreviewCol.implicitHeight
+
+            onAboutToShow: barWrap.refreshHoveredDesktop()
+
+            ColumnLayout {
+                id: wsPreviewCol
+                width: parent.width
+                spacing: 6
+
+                // Header
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        Layout.fillWidth: true
+                        text: barWrap.hoveredDeskIdx >= 0 ? root.desktopNameAt(barWrap.hoveredDeskIdx) : ""
+                        color: splashyTheme.text
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    Rectangle {
+                        visible: barWrap.hoveredDeskIdx >= 0 && root.isDesktopCurrent(barWrap.hoveredDeskIdx)
+                        Layout.preferredWidth: curLbl.implicitWidth + 8
+                        Layout.preferredHeight: 16
+                        radius: 5
+                        color: splashyTheme.withAlpha(splashyTheme.runnerAccent, 0.28)
+                        border.width: 1
+                        border.color: splashyTheme.withAlpha(splashyTheme.runnerAccent, 0.65)
+                        Text {
+                            id: curLbl
+                            anchors.centerIn: parent
+                            text: tr.apps_preview_active || "Active"
+                            color: splashyTheme.text
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: 8
+                            font.bold: true
+                        }
+                    }
+                    Text {
+                        visible: barWrap.hoveredDeskWindows.length > 0
+                        text: String(barWrap.hoveredDeskWindows.length)
+                        color: splashyTheme.muted
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(8, splashyTheme.baseFontSize - 1)
+                    }
+                }
+
+                // Compact Miniature 16:9 Virtual Desktop Live Preview Canvas
+                Rectangle {
+                    id: deskCanvas
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 114
+                    radius: 7
+                    color: "#090611"
+                    border.width: 1
+                    border.color: canvasMa.containsMouse
+                        ? splashyTheme.withAlpha(splashyTheme.runnerAccent, 0.72)
+                        : splashyTheme.withAlpha(splashyTheme.runnerBorderColor, 0.45)
+                    clip: true
+
+                    // Subtle wallpaper-like Aero grid lines
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: parent.top; anchors.bottom: parent.bottom
+                        width: 1; color: Qt.rgba(1, 1, 1, 0.04)
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left; anchors.right: parent.right
+                        height: 1; color: Qt.rgba(1, 1, 1, 0.04)
+                    }
+
+                    // Live proportional window thumbnails (up to 4 streamed simultaneously)
+                    Repeater {
+                        model: barWrap.hoveredDeskWindows.filter(w => !w.isMinimized).slice(0, 4)
+
+                        Rectangle {
+                            id: miniWin
+                            required property var modelData
+                            required property int index
+
+                            readonly property int totalVis: Math.max(1, Math.min(4, barWrap.hoveredDeskWindows.filter(w => !w.isMinimized).length))
+                            readonly property real fallbackX: (totalVis === 1) ? 0.05 : ((index % 2) * 0.49 + 0.03)
+                            readonly property real fallbackY: (totalVis <= 2) ? 0.06 : (Math.floor(index / 2) * 0.48 + 0.04)
+                            readonly property real fallbackW: (totalVis === 1) ? 0.90 : 0.45
+                            readonly property real fallbackH: (totalVis <= 2) ? 0.88 : 0.44
+
+                            x: Math.round((modelData.hasGeom ? modelData.rx : fallbackX) * deskCanvas.width)
+                            y: Math.round((modelData.hasGeom ? modelData.ry : fallbackY) * deskCanvas.height)
+                            width: Math.max(30, Math.round((modelData.hasGeom ? modelData.rw : fallbackW) * deskCanvas.width))
+                            height: Math.max(22, Math.round((modelData.hasGeom ? modelData.rh : fallbackH) * deskCanvas.height))
+                            radius: 4
+                            color: splashyTheme.withAlpha(splashyTheme.runnerBgBottom, 0.92)
+                            border.width: 1
+                            border.color: modelData.isActive
+                                ? splashyTheme.withAlpha(splashyTheme.runnerAccent, 0.85)
+                                : splashyTheme.withAlpha(splashyTheme.runnerBorderColor, 0.55)
+                            clip: true
+
+                            TaskManager.ScreencastingRequest {
+                                id: miniCast
+                                uuid: (wsHover.visible && miniWin.modelData.winId.length > 0) ? miniWin.modelData.winId : ""
+                            }
+
+                            PipeWire.PipeWireSourceItem {
+                                id: miniPw
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                nodeId: miniCast.nodeId
+                                objectSerial: miniCast.objectSerial
+                                visible: miniCast.nodeId > 0
+                            }
+
+                            Kirigami.Icon {
+                                anchors.centerIn: parent
+                                width: Math.min(22, parent.width * 0.45, parent.height * 0.45)
+                                height: width
+                                source: miniWin.modelData.icon
+                                visible: miniCast.nodeId === 0 || !miniPw.ready
+                                opacity: 0.85
+                            }
+                        }
+                    }
+
+                    // Empty workspace state
+                    Text {
+                        anchors.centerIn: parent
+                        visible: barWrap.hoveredDeskWindows.filter(w => !w.isMinimized).length === 0
+                        text: barWrap.hoveredDeskWindows.length > 0
+                            ? (tr.apps_preview_minimized || "Minimized")
+                            : (tr.ws_empty_desktop || "Empty workspace")
+                        color: splashyTheme.muted
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                    }
+
+                    MouseArea {
+                        id: canvasMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (barWrap.hoveredDeskIdx >= 0) {
+                                sysCtrl.switchVirtualDesktop(barWrap.hoveredDeskIdx + 1, String(root.desktopIdAt(barWrap.hoveredDeskIdx)))
+                                wsHover.hideNow()
+                            }
+                        }
+                    }
+                }
+
+                // Compact horizontal row of open app icons (up to 7 icons + '...' overflow badge)
+                RowLayout {
+                    visible: barWrap.hoveredDeskWindows.length > 0
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Repeater {
+                        model: barWrap.hoveredDeskWindows.slice(0, barWrap.hoveredDeskWindows.length > 8 ? 7 : 8)
+                        Item {
+                            required property var modelData
+                            Layout.preferredWidth: 18
+                            Layout.preferredHeight: 18
+                            Kirigami.Icon {
+                                anchors.fill: parent
+                                source: modelData.icon
+                                opacity: modelData.isMinimized ? 0.55 : 1.0
+                            }
+                            Rectangle {
+                                visible: modelData.isActive
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: -2
+                                width: 8; height: 2; radius: 1
+                                color: splashyTheme.runnerAccent
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        visible: barWrap.hoveredDeskWindows.length > 8
+                        Layout.preferredWidth: dotsLbl.implicitWidth + 8
+                        Layout.preferredHeight: 16
+                        radius: 4
+                        color: splashyTheme.withAlpha(splashyTheme.panelActive, 0.65)
+                        border.width: 1
+                        border.color: splashyTheme.withAlpha(splashyTheme.runnerBorderColor, 0.55)
+                        Text {
+                            id: dotsLbl
+                            anchors.centerIn: parent
+                            text: "..."
+                            color: splashyTheme.textSecondary
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: 9
+                            font.bold: true
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+                }
+            }
+        }
 
         // Subtle left divider when placed beside Panel.Splashy.InfoIsland on the left floating bar
         Rectangle {
@@ -258,24 +531,26 @@ PlasmoidItem {
                         id: wsMa
                         anchors.fill: parent
                         hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         cursorShape: Qt.PointingHandCursor
+                        onEntered: {
+                            barWrap.hoveredDeskIdx = wsItem.index
+                            barWrap.refreshHoveredDesktop()
+                            wsHover.enter("ws-" + wsItem.index, wsItem)
+                        }
+                        onExited: wsHover.leave("ws-" + wsItem.index)
                         onClicked: mouse => {
+                            wsHover.hideNow()
                             if (mouse.button === Qt.RightButton) {
                                 wsMenu.openRelative()
+                            } else if (mouse.button === Qt.MiddleButton) {
+                                if (root.desktopCount > 1) {
+                                    sysCtrl.removeVirtualDesktop(String(wsItem.deskId))
+                                }
                             } else {
                                 sysCtrl.switchVirtualDesktop(wsItem.index + 1, String(wsItem.deskId))
                             }
                         }
-                    }
-
-                    QQC2.ToolTip.visible: wsMa.containsMouse
-                    QQC2.ToolTip.delay: 400
-                    QQC2.ToolTip.text: {
-                        const nm = root.desktopNameAt(wsItem.index)
-                        return wsItem.winCount > 0
-                            ? nm + " (" + wsItem.winCount + ")"
-                            : nm
                     }
                 }
             }

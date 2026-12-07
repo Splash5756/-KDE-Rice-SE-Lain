@@ -5,8 +5,15 @@ build/
 *.d
 *.so
 *.so.*
+*.qmlc
+*.jsc
+moc_*.cpp
+Makefile.Debug
+Makefile.Release
+.qmake.stash
 
 # Subproject build caches
+**/obj/
 core/obj/
 apps/App.Splashy.ThemeManager/obj/
 apps/App.Splashy.Runner/obj/
@@ -16,11 +23,20 @@ wallpapers/KDEAnimatedGifWP/tests/build/
 wallpapers/KDEAnimatedGifWP/package/contents/ui/backend/
 wallpapers/KDEAnimatedGifWP/Wallpaper/
 
-# Personal / Editor / OS files
+# Personal / Editor / OS / Temp / Media captures
 .DS_Store
 *~
 *.swp
+*.bak
+*.orig
+*.tmp
+*.log
+*.splashy-prev-theme
+*.webm
+*.mp4
 .vscode/
 .idea/
+.gemini/
+.claude/
 __pycache__/
 *.pyc

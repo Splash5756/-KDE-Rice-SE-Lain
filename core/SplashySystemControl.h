@@ -19,6 +19,8 @@ class SplashySystemControl : public QObject {
     Q_PROPERTY(bool muted READ muted NOTIFY updated)
     Q_PROPERTY(int micVolume READ micVolume NOTIFY updated)
     Q_PROPERTY(bool micMuted READ micMuted NOTIFY updated)
+    Q_PROPERTY(QString defaultOutputName READ defaultOutputName NOTIFY updated)
+    Q_PROPERTY(QString defaultInputName READ defaultInputName NOTIFY updated)
 
     // Brightness
     Q_PROPERTY(bool brightnessAvailable READ brightnessAvailable NOTIFY updated)
@@ -28,7 +30,15 @@ class SplashySystemControl : public QObject {
     Q_PROPERTY(bool wifiEnabled READ wifiEnabled NOTIFY updated)
     Q_PROPERTY(QString wifiName READ wifiName NOTIFY updated)
     Q_PROPERTY(QString wifiIp READ wifiIp NOTIFY updated)
+    Q_PROPERTY(int wifiSignal READ wifiSignal NOTIFY updated)
     Q_PROPERTY(bool bluetoothEnabled READ bluetoothEnabled NOTIFY updated)
+    Q_PROPERTY(bool bluetoothConnected READ bluetoothConnected NOTIFY updated)
+    Q_PROPERTY(QVariantList connectedBluetoothDevices READ connectedBluetoothDevices NOTIFY updated)
+    Q_PROPERTY(QString wifiIconName READ wifiIconName NOTIFY updated)
+    Q_PROPERTY(QString bluetoothIconName READ bluetoothIconName NOTIFY updated)
+    Q_PROPERTY(QString batteryIconName READ batteryIconName NOTIFY updated)
+    Q_PROPERTY(QString audioIconName READ audioIconName NOTIFY updated)
+    Q_PROPERTY(QString brightnessIconName READ brightnessIconName NOTIFY updated)
     Q_PROPERTY(bool nightLightEnabled READ nightLightEnabled NOTIFY updated)
     Q_PROPERTY(bool dndEnabled READ dndEnabled NOTIFY updated)
 
@@ -44,6 +54,8 @@ class SplashySystemControl : public QObject {
     Q_PROPERTY(bool batteryPresent READ batteryPresent NOTIFY updated)
     Q_PROPERTY(int batteryPercent READ batteryPercent NOTIFY updated)
     Q_PROPERTY(QString batteryStatus READ batteryStatus NOTIFY updated)
+    Q_PROPERTY(int batteryMinutesRemaining READ batteryMinutesRemaining NOTIFY updated)
+    Q_PROPERTY(double batteryPowerWatts READ batteryPowerWatts NOTIFY updated)
     Q_PROPERTY(QString powerProfile READ powerProfile NOTIFY updated)
 
     // Applications catalog for Panel.Splashy.AppsIsland
@@ -65,17 +77,29 @@ public:
     bool muted() const { return m_muted; }
     int micVolume() const { return m_micVolume; }
     bool micMuted() const { return m_micMuted; }
+    QString defaultOutputName() const { return m_defaultOutputName; }
+    QString defaultInputName() const { return m_defaultInputName; }
     bool brightnessAvailable() const { return m_brightnessAvailable; }
     int brightness() const { return m_brightness; }
     bool wifiEnabled() const { return m_wifiEnabled; }
     QString wifiName() const { return m_wifiName; }
     QString wifiIp() const { return m_wifiIp; }
+    int wifiSignal() const { return m_wifiSignal; }
     bool bluetoothEnabled() const { return m_bluetoothEnabled; }
+    bool bluetoothConnected() const { return m_bluetoothConnected; }
+    QVariantList connectedBluetoothDevices() const { return m_connectedBluetoothDevices; }
+    QString wifiIconName() const;
+    QString bluetoothIconName() const;
+    QString batteryIconName() const;
+    QString audioIconName() const;
+    QString brightnessIconName() const;
     bool nightLightEnabled() const { return m_nightLightEnabled; }
     bool dndEnabled() const { return m_dndEnabled; }
     bool batteryPresent() const { return m_batteryPresent; }
     int batteryPercent() const { return m_batteryPercent; }
     QString batteryStatus() const { return m_batteryStatus; }
+    int batteryMinutesRemaining() const { return m_batteryMinutesRemaining; }
+    double batteryPowerWatts() const { return m_batteryPowerWatts; }
     QString powerProfile() const { return m_powerProfile; }
     QVariantList allApps() const { return m_allApps; }
     QStringList categories() const { return m_categories; }
@@ -94,6 +118,7 @@ public:
     void setPollRateMs(int ms);
 
     Q_INVOKABLE void refreshNow();
+    Q_INVOKABLE void refreshHoverDetails();
     Q_INVOKABLE void setVolume(int percent);
     Q_INVOKABLE void toggleMute();
     Q_INVOKABLE void setMicVolume(int percent);
@@ -121,6 +146,7 @@ public:
     Q_INVOKABLE void createVirtualDesktop(int position = -1, const QString &name = QString());
     Q_INVOKABLE void removeVirtualDesktop(const QString &desktopId);
     Q_INVOKABLE void cyclePowerProfile();
+    Q_INVOKABLE void stepPowerProfile(int delta);
     Q_INVOKABLE void powerAction(const QString &action); // lock | suspend | reboot | poweroff | logout
     Q_INVOKABLE void launchThemeManager();
     Q_INVOKABLE void openUserSettings();
@@ -147,7 +173,9 @@ private:
     void readBattery();
     void readBrightness();
     void readAudio();
+    void readAudioDeviceNames();
     void readNetworkAndBt();
+    void readConnectedBluetoothDetails(const QString &btConnOut);
     void readPowerProfile();
 
     QTimer m_timer;
@@ -158,6 +186,8 @@ private:
     bool m_muted = false;
     int m_micVolume = 100;
     bool m_micMuted = false;
+    QString m_defaultOutputName;
+    QString m_defaultInputName;
     bool m_brightnessAvailable = false;
     int m_brightness = 100;
     QString m_backlightDir;
@@ -171,7 +201,10 @@ private:
     bool m_wifiEnabled = true;
     QString m_wifiName;
     QString m_wifiIp;
+    int m_wifiSignal = 0;
     bool m_bluetoothEnabled = false;
+    bool m_bluetoothConnected = false;
+    QVariantList m_connectedBluetoothDevices;
     bool m_nightLightEnabled = false;
     bool m_dndEnabled = false;
     uint m_dndCookie = 0;
@@ -180,6 +213,8 @@ private:
     QString m_batteryDir;
     int m_batteryPercent = 100;
     QString m_batteryStatus = QStringLiteral("Full");
+    int m_batteryMinutesRemaining = -1;
+    double m_batteryPowerWatts = 0.0;
     QString m_powerProfile = QStringLiteral("balanced");
 
     QVariantList m_allApps;

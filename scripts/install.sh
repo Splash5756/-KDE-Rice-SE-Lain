@@ -65,6 +65,20 @@ if [[ -f "$ROOT_DIR/scripts/toggle-edit-mode.sh" ]]; then
     cp -f "$ROOT_DIR/scripts/toggle-edit-mode.sh" "$BIN_DIR/splashy-edit-mode"
     chmod +x "$SCRIPT_SHARE/toggle-edit-mode.sh" "$BIN_DIR/splashy-edit-mode"
 fi
+for helper in apply-kwin-polish.sh apply-terminal-theme.sh apply-app-themes.sh apply-floating-panels.sh restore-default-panel.sh; do
+    if [[ -f "$ROOT_DIR/scripts/$helper" ]]; then
+        cp -f "$ROOT_DIR/scripts/$helper" "$SCRIPT_SHARE/$helper"
+        chmod +x "$SCRIPT_SHARE/$helper"
+    fi
+done
+EXTRA_THEMES_DST="$HOME/.local/share/splashy/themes-extra"
+mkdir -p "$EXTRA_THEMES_DST"
+for tsub in gtk terminal vscode zen-browser window-decoration; do
+    if [[ -d "$ROOT_DIR/themes/$tsub" ]]; then
+        rm -rf "$EXTRA_THEMES_DST/$tsub"
+        cp -a "$ROOT_DIR/themes/$tsub" "$EXTRA_THEMES_DST/$tsub"
+    fi
+done
 if [[ ! -f "$THEME_CFG_DIR/theme.xml" ]]; then
     cp -f "$ROOT_DIR/shared/themes/wired-lain.xml" "$THEME_CFG_DIR/theme.xml"
     echo "[install] Default theme created: $THEME_CFG_DIR/theme.xml"
@@ -77,6 +91,26 @@ mkdir -p "$DT_DST" "$CS_DST"
 cp -a "$ROOT_DIR/themes/plasma-style/Splashy-Wired"/. "$DT_DST"/
 cp -f "$ROOT_DIR/themes/color-scheme/Splashy.colors" "$CS_DST/Splashy.colors"
 echo "[install] Plasma style (Splashy-Wired) and color scheme (Splashy.colors) installed."
+
+# 4b. Install Terminal, Shell Prompt & GTK 3/4 Themes (synced live by ThemeManager!)
+mkdir -p "$HOME/.config/alacritty/themes" "$HOME/.local/share/konsole" "$HOME/.config/kitty" "$HOME/.local/share/splashy/shell" "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0"
+[[ -f "$ROOT_DIR/themes/terminal/alacritty/splashy.toml" ]] && cp -f "$ROOT_DIR/themes/terminal/alacritty/splashy.toml" "$HOME/.config/alacritty/themes/splashy.toml"
+[[ -f "$ROOT_DIR/themes/terminal/konsole/Splashy.colorscheme" ]] && cp -f "$ROOT_DIR/themes/terminal/konsole/Splashy.colorscheme" "$HOME/.local/share/konsole/Splashy.colorscheme"
+[[ -f "$ROOT_DIR/themes/terminal/konsole/Splashy.profile" ]] && cp -f "$ROOT_DIR/themes/terminal/konsole/Splashy.profile" "$HOME/.local/share/konsole/Splashy.profile"
+[[ -f "$ROOT_DIR/themes/terminal/kitty/splashy-theme.conf" ]] && cp -f "$ROOT_DIR/themes/terminal/kitty/splashy-theme.conf" "$HOME/.config/kitty/splashy-theme.conf"
+[[ -d "$ROOT_DIR/themes/terminal/shell" ]] && cp -f "$ROOT_DIR/themes/terminal/shell/"* "$HOME/.local/share/splashy/shell/"
+if [[ -f "$ROOT_DIR/themes/gtk/splashy.css" ]]; then
+    cp -f "$ROOT_DIR/themes/gtk/splashy.css" "$HOME/.config/gtk-3.0/splashy.css"
+    cp -f "$ROOT_DIR/themes/gtk/splashy.css" "$HOME/.config/gtk-4.0/splashy.css"
+fi
+if [[ -d "$ROOT_DIR/themes/window-decoration/kwin4_decoration_qml_splashy_aero" ]]; then
+    mkdir -p "$HOME/.local/share/kwin/decorations"
+    rm -rf "$HOME/.local/share/kwin/decorations/kwin4_decoration_qml_splashy_aero"
+    cp -a "$ROOT_DIR/themes/window-decoration/kwin4_decoration_qml_splashy_aero" "$HOME/.local/share/kwin/decorations/kwin4_decoration_qml_splashy_aero"
+fi
+echo "[install] Terminal, Fish/Bash prompt, GTK 3/4 & KWin Aero-Wired decoration installed."
+echo "          Activate Terminal + Prompts: ./scripts/apply-terminal-theme.sh"
+echo "          Activate KWin Aero-Frame + GTK: ./scripts/apply-kwin-polish.sh"
 
 # 5. Install Splashy-Icons monochrome SVG icon theme + recolorable templates
 ICON_DST="$HOME/.local/share/icons/Splashy-Icons"
@@ -205,7 +239,10 @@ echo "                       ./scripts/apply-floating-panels.sh"
 echo "     (Restore default KDE panel: ./scripts/restore-default-panel.sh)"
 echo "  3. Splashy Runner:   Meta+Space  (Settings: splashy-runner --settings)"
 echo "  4. Theme Manager:    splashy-theme-manager"
-echo "  5. Terminal Fetch:   wired  |  Safe Edit Mode: splashy-edit-mode"
+echo "  5. Terminal Fetch:   wired (--portrait | --navi | --image | --classic)"
+echo "     Terminal/Prompts: ./scripts/apply-terminal-theme.sh"
+echo "     KWin/GTK Polish:  ./scripts/apply-kwin-polish.sh"
+echo "     Safe Edit Mode:   splashy-edit-mode"
 echo "  6. System Settings -> Colors & Themes:"
 echo "       - Plasma Style: Splashy Wired"
 echo "       - Colors:       Splashy (Wired Lain)"

@@ -10,3 +10,4 @@ SplashyPieChart 1.0 SplashyPieChart.qml
 SplashyCommonConfig 1.0 SplashyCommonConfig.qml
 SplashyScrollBox 1.0 SplashyScrollBox.qml
 SplashyConfigPage 1.0 SplashyConfigPage.qml
+SplashyHoverPopup 1.0 SplashyHoverPopup.qml

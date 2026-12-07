@@ -37,7 +37,11 @@
   <panel background="#2a1f3d" backgroundBottom="#1c142b" backgroundOpacity="0.82" hoverColor="#3d2f57" activeColor="#574775" borderColor="#685e77" borderWidth="0" cornerRadius="14" glossOpacity="0.0" paddingX="12" paddingY="6" separatorColor="#4c445b"/>
   <runner background="#231934" backgroundBottom="#150f22" borderColor="#857b96" accent="#dad2e7" backgroundOpacity="0.92" cornerRadius="16" borderWidth="1" prompt="lain@wired:~$"/>
   <workspaces activeColor="#ffffff" inactiveColor="#8a829c" underlineColor="#ffffff" showBox="false" underlineWidth="12"/>
-  <wired gradTop="#f88eb2" gradMid="#dc6ca2" gradBot="#a672ee" haloHi="#924e7c" haloLo="#56345c" accent="#7ee0f6"/>
+  <wired gradTop="#e6e2f0" gradMid="#9e92b5" gradBot="#6b588a" haloHi="#6e6680" haloLo="#3d374a" accent="#7f9ccf"/>
+  <windowDecoration radius="13" titleHeight="34" activeOpacity="0.84" inactiveOpacity="0.74" sideBorder="2" bottomBorder="3" borderColor="#9e82d4"/>
+  <hover opacity="0.92" radius="12" openDelayMs="140" closeDelayMs="240" previewCardWidth="288" previewStepPeek="24" previewMaxSteps="4"/>
+  <terminal opacity="0.88" blur="true" background="#150f22" foreground="#e8e0f5" cursor="#dad2e7" blue="#7f9ccf" purple="#9578b8" red="#b84a5e"/>
+  <integrations syncGtk="true" syncTerminal="true" syncVscode="true" syncZen="true" syncWindowDeco="true" syncIcons="true"/>
 
   <widgets>
     <widget id="Widget.Splashy.SystemInfo" title="wired::sysinfo" footer="cpu / gpu / mem / net">

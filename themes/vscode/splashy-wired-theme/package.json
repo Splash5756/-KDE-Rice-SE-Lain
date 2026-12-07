@@ -1,0 +1,22 @@
+{
+  "name": "splashy-wired-theme",
+  "displayName": "Splashy Wired",
+  "description": "Aero-Wired obsidian, silver, wired-purple & steel-blue VS Code theme live-synced with Splashy Suite",
+  "version": "1.0.0",
+  "publisher": "splashy",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "label": "Splashy Wired",
+        "uiTheme": "vs-dark",
+        "path": "./themes/splashy-wired-color-theme.json"
+      }
+    ]
+  }
+}

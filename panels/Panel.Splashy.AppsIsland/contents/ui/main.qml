@@ -13,6 +13,8 @@ PlasmoidItem {
     id: root
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    toolTipMainText: ""
+    toolTipSubText: ""
     readonly property var cfg: plasmoid.configuration
 
     SplashyThemeEngine {
@@ -29,6 +31,7 @@ PlasmoidItem {
         id: tasksModel
         sortMode: TaskManager.TasksModel.SortManual
         groupMode: TaskManager.TasksModel.GroupApplications
+        separateLaunchers: false
         filterByVirtualDesktop: true
         filterByActivity: true
         launcherList: cfg.pinnedLaunchers
@@ -49,6 +52,24 @@ PlasmoidItem {
         property bool menuIsMinimized: false
         property bool menuIsMaximized: false
         property bool menuIsKeepAbove: false
+        property bool isDraggingTask: false
+
+        function findDropSlot(rowX) {
+            for (let i = 0; i < tasksRepeater.count; ++i) {
+                const it = tasksRepeater.itemAt(i)
+                if (!it) continue
+                if (rowX >= it.x && rowX <= it.x + it.width) {
+                    return i
+                }
+            }
+            if (tasksRepeater.count > 0) {
+                const first = tasksRepeater.itemAt(0)
+                const last = tasksRepeater.itemAt(tasksRepeater.count - 1)
+                if (first && rowX < first.x) return 0
+                if (last && rowX > last.x + last.width) return tasksRepeater.count - 1
+            }
+            return -1
+        }
 
         function resolveActionIndex(rowIndex) {
             const idx = tasksModel.index(rowIndex, 0)
@@ -86,6 +107,22 @@ PlasmoidItem {
             }
             if (isActive) tasksModel.requestToggleMinimized(idx)
             else tasksModel.requestActivate(idx)
+        }
+
+        TaskPreviewPopup {
+            id: taskPreview
+            theme: splashyTheme
+            taskModel: tasksModel
+            location: Plasmoid.location
+        }
+
+        Connections {
+            target: root
+            function onExpandedChanged() {
+                if (root.expanded) {
+                    taskPreview.hideNow()
+                }
+            }
         }
 
         PlasmaExtras.Menu {
@@ -182,7 +219,10 @@ PlasmoidItem {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.expanded = !root.expanded
+                    onClicked: {
+                        taskPreview.hideNow()
+                        root.expanded = !root.expanded
+                    }
                 }
             }
 
@@ -212,10 +252,18 @@ PlasmoidItem {
                     width: taskRow.implicitWidth + 14
                     height: Math.max(34, cfg.iconSize + 10)
                     radius: Math.max(6, splashyTheme.panelCornerRadius - 4)
-                    color: isActive
-                        ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.78)
-                        : (taskMa.containsMouse ? splashyTheme.panelHover : "transparent")
+                    z: taskMa.dragging ? 40 : 1
+                    scale: taskMa.dragging ? 1.08 : 1.0
+                    opacity: taskMa.dragging ? 0.85 : 1.0
+                    border.width: taskMa.dragging ? 1 : 0
+                    border.color: splashyTheme.withAlpha(splashyTheme.runnerAccent, 0.8)
+                    color: taskMa.dragging
+                        ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.92)
+                        : (isActive
+                            ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.78)
+                            : (taskMa.containsMouse ? splashyTheme.panelHover : "transparent"))
                     Behavior on color { ColorAnimation { duration: 120 } }
+                    Behavior on scale { NumberAnimation { duration: 100 } }
 
                     Row {
                         id: taskRow
@@ -284,11 +332,73 @@ PlasmoidItem {
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-                        cursorShape: Qt.PointingHandCursor
+                        cursorShape: dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                        property bool dragging: false
+                        property bool justDragged: false
+                        property real pressRowX: 0
+
+                        onEntered: {
+                            if (!root.expanded && !compactRep.isDraggingTask) {
+                                taskPreview.onTaskEntered(taskItem.index, taskItem)
+                            }
+                        }
+                        onExited: taskPreview.onTaskExited(taskItem.index)
+                        onPressed: mouse => {
+                            if (mouse.button === Qt.LeftButton) {
+                                pressRowX = taskItem.mapToItem(barRow, mouse.x, 0).x
+                                dragging = false
+                                justDragged = false
+                            }
+                        }
+                        onPositionChanged: mouse => {
+                            if (!(mouse.buttons & Qt.LeftButton)) return
+                            const curRowX = taskItem.mapToItem(barRow, mouse.x, 0).x
+                            if (!dragging && Math.abs(curRowX - pressRowX) >= 8) {
+                                dragging = true
+                                compactRep.isDraggingTask = true
+                                taskPreview.hideNow()
+                            }
+                            if (dragging) {
+                                const targetSlot = compactRep.findDropSlot(curRowX)
+                                if (targetSlot >= 0 && targetSlot !== taskItem.index) {
+                                    tasksModel.move(taskItem.index, targetSlot)
+                                }
+                            }
+                        }
+                        onReleased: mouse => {
+                            if (dragging) {
+                                dragging = false
+                                compactRep.isDraggingTask = false
+                                justDragged = true
+                                tasksModel.syncLaunchers()
+                            }
+                        }
+                        onCanceled: {
+                            if (dragging) {
+                                dragging = false
+                                compactRep.isDraggingTask = false
+                                tasksModel.syncLaunchers()
+                            }
+                        }
+                        onWheel: wheel => {
+                            if (taskItem.childCount > 1 && !root.expanded && !compactRep.isDraggingTask) {
+                                if (!taskPreview.visible || taskPreview.targetRow !== taskItem.index) {
+                                    taskPreview.onTaskEntered(taskItem.index, taskItem)
+                                }
+                                taskPreview.handleWheel(wheel.angleDelta.y)
+                                wheel.accepted = true
+                            }
+                        }
                         onClicked: mouse => {
+                            if (justDragged) {
+                                justDragged = false
+                                return
+                            }
                             if (mouse.button === Qt.MiddleButton) {
+                                taskPreview.hideNow()
                                 tasksModel.requestNewInstance(tasksModel.index(taskItem.index, 0))
                             } else if (mouse.button === Qt.RightButton) {
+                                taskPreview.hideNow()
                                 compactRep.menuTaskIndex = taskItem.index
                                 compactRep.menuIsWindow = taskItem.isWindow
                                 compactRep.menuIsLauncher = taskItem.isLauncher
@@ -299,6 +409,15 @@ PlasmoidItem {
                                 contextMenu.visualParent = taskItem
                                 contextMenu.openRelative()
                             } else {
+                                if (taskPreview.visible && taskPreview.targetRow === taskItem.index && taskPreview.windows.length > 1) {
+                                    const chosenIdx = taskPreview.activeWindowModelIndex()
+                                    taskPreview.hideNow()
+                                    if (chosenIdx) {
+                                        tasksModel.requestActivate(chosenIdx)
+                                        return
+                                    }
+                                }
+                                taskPreview.hideNow()
                                 compactRep.activateTask(taskItem.index, taskItem.isLauncher, taskItem.isActive, taskItem.isGroupParent)
                             }
                         }

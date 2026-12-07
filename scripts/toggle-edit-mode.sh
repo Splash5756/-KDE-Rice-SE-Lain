@@ -150,6 +150,15 @@ for (var i = 0; i < ps.length; ++i) {
 for (var k = ps.length - 1; k >= 0; --k) {
     ps[k].remove();
 }
+// Keep one tiny 46px floating top strut placeholder during Edit Mode so Plasma preserves the EXACT
+// same top work-area offset (availableScreenRect.y) and widgets NEVER shift downward when exiting Edit Mode!
+var strutGuard = new Panel();
+strutGuard.location = "top";
+strutGuard.alignment = "left";
+strutGuard.height = 46;
+strutGuard.floating = true;
+strutGuard.lengthMode = "fit";
+strutGuard.hiding = "dodgewindows";
 print(JSON.stringify(out));
 EOF
 

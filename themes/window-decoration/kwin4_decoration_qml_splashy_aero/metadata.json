@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/Decoration",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Splashy Suite"
+            }
+        ],
+        "Description": "Translucent Aero-Wired rounded glass window frame matching App.Splashy.Runner (app interiors stay 100% opaque)",
+        "Description[tr]": "App.Splashy.Runner ile uyumlu yarı saydam yuvarlak Aero-Wired pencere çerçevesi (uygulama içi %100 opak kalır)",
+        "Id": "kwin4_decoration_qml_splashy_aero",
+        "License": "GPL-2.0-or-later",
+        "Name": "Splashy Aero-Wired",
+        "Name[tr]": "Splashy Aero-Wired"
+    }
+}

@@ -1,0 +1,160 @@
+/* Splashy Suite — Zen Browser Aero-Wired Chrome Theme (userChrome) */
+/* Harmonious Runner-matched purple chrome & sidebar, 100% OPAQUE popups/menus/web content! */
+
+:root {
+  --splashy-bg-top: #231934;
+  --splashy-bg-bot: #150f22;
+  --splashy-surface: #1b1429;
+  --splashy-popup: #181126;
+  --splashy-hover: #35284f;
+  --splashy-active: #524075;
+  --splashy-border: #8e75c4;
+  --splashy-accent: #b78ef0;
+  --splashy-blue: #88a8d8;
+  --splashy-text: #e8e0f5;
+  --splashy-text-dim: #bcb4c9;
+  --splashy-crit: #cf556c;
+
+  /* Official Zen Browser native theme variables (opaque & harmonious with Runner) */
+  --zen-primary-color: var(--splashy-accent) !important;
+  --zen-colors-primary: var(--splashy-bg-top) !important;
+  --zen-colors-secondary: var(--splashy-surface) !important;
+  --zen-colors-tertiary: var(--splashy-bg-bot) !important;
+  --zen-colors-border: color-mix(in srgb, var(--splashy-border) 50%, transparent) !important;
+  --zen-main-browser-background: linear-gradient(180deg, var(--splashy-bg-top) 0%, var(--splashy-bg-bot) 100%) !important;
+  --zen-main-browser-background-toolbar: linear-gradient(180deg, var(--splashy-bg-top) 0%, var(--splashy-surface) 100%) !important;
+  --zen-themed-toolbar-bg: var(--zen-main-browser-background-toolbar) !important;
+  --zen-themed-toolbar-bg-transparent: var(--splashy-bg-top) !important;
+
+  --toolbar-bgcolor: var(--splashy-bg-top) !important;
+  --toolbar-color: var(--splashy-text) !important;
+  --lwt-text-color: var(--splashy-text) !important;
+  --toolbarbutton-icon-fill: var(--splashy-text) !important;
+  --toolbar-field-background-color: var(--splashy-bg-bot) !important;
+  --toolbar-field-color: var(--splashy-text) !important;
+  --toolbar-field-border-color: color-mix(in srgb, var(--splashy-border) 50%, transparent) !important;
+  --toolbar-field-focus-background-color: var(--splashy-surface) !important;
+  --toolbar-field-focus-border-color: var(--splashy-accent) !important;
+
+  /* 100% SOLID opaque popups, menus & dropdowns — zero bleed-through! */
+  --arrowpanel-background: var(--splashy-popup) !important;
+  --arrowpanel-color: var(--splashy-text) !important;
+  --arrowpanel-border-color: color-mix(in srgb, var(--splashy-border) 72%, transparent) !important;
+  --panel-background: var(--splashy-popup) !important;
+  --panel-color: var(--splashy-text) !important;
+  --panel-border-color: color-mix(in srgb, var(--splashy-border) 72%, transparent) !important;
+  --menu-background-color: var(--splashy-popup) !important;
+  --menu-color: var(--splashy-text) !important;
+  --menu-border-color: color-mix(in srgb, var(--splashy-border) 72%, transparent) !important;
+  --menuitem-hover-background-color: var(--splashy-hover) !important;
+}
+
+/* Harmonious Runner-matched window chrome & sidebar */
+#main-window,
+#zen-main-app-wrapper,
+#navigator-toolbox {
+  background: linear-gradient(180deg, var(--splashy-bg-top) 0%, var(--splashy-bg-bot) 100%) !important;
+  color: var(--splashy-text) !important;
+}
+
+#nav-bar {
+  background: transparent !important;
+  color: var(--splashy-text) !important;
+}
+
+/* Crisp glowing rim & top Aero specular highlight on floating windows */
+#main-window:not([sizemode="maximized"]):not([sizemode="fullscreen"]) #zen-main-app-wrapper {
+  border-radius: 13px !important;
+  outline: 1px solid color-mix(in srgb, var(--splashy-border) 62%, transparent) !important;
+  outline-offset: -1px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+#main-window:-moz-window-inactive:not([sizemode="maximized"]) #zen-main-app-wrapper {
+  outline-color: rgba(190, 184, 220, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Force ALL popups, panels, extension menus & context menus to be 100% solid opaque Aero-Wired purple */
+panel::part(content),
+menupopup::part(content),
+.panel-subview-body,
+#appMenu-popup panelview,
+#unified-extensions-view,
+#protections-popup,
+#identity-popup {
+  background-color: var(--splashy-popup) !important;
+  color: var(--splashy-text) !important;
+}
+
+panel::part(content),
+menupopup::part(content) {
+  border: 1px solid color-mix(in srgb, var(--splashy-border) 70%, transparent) !important;
+  border-radius: 11px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Crisp aligned window control buttons (─ □ ×) */
+.titlebar-buttonbox-container,
+.titlebar-buttonbox {
+  color: var(--splashy-text) !important;
+}
+
+.titlebar-button {
+  color: var(--splashy-text) !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
+  border-radius: 6px !important;
+  transition: background-color 110ms ease !important;
+}
+
+.titlebar-button:hover {
+  background-color: var(--splashy-hover) !important;
+}
+
+.titlebar-close:hover {
+  background-color: var(--splashy-crit) !important;
+  color: #ffffff !important;
+}
+
+/* Aero-Wired rounded tabs */
+.tabbrowser-tab .tab-background {
+  border-radius: 9px !important;
+  transition: background-color 120ms ease, border-color 120ms ease !important;
+}
+
+.tabbrowser-tab:hover .tab-background:not([selected]) {
+  background-color: var(--splashy-hover) !important;
+}
+
+.tabbrowser-tab[selected="true"] .tab-background {
+  background: linear-gradient(180deg, var(--splashy-active) 0%, var(--splashy-hover) 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--splashy-accent) 60%, transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+.tab-close-button:hover {
+  background-color: var(--splashy-crit) !important;
+  color: #ffffff !important;
+  border-radius: 5px !important;
+}
+
+/* Floating URL bar matching App.Splashy.Runner (solid opaque when open!) */
+#urlbar-background {
+  border-radius: 10px !important;
+  background: var(--splashy-bg-bot) !important;
+  border: 1px solid color-mix(in srgb, var(--splashy-border) 50%, transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+#urlbar[open] #urlbar-background,
+#urlbar[focused="true"] #urlbar-background {
+  background: var(--splashy-popup) !important;
+  border-color: var(--splashy-accent) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+#zen-tabbox-wrapper,
+#tabbrowser-tabpanels {
+  border-radius: 10px !important;
+}

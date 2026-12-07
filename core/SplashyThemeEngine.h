@@ -110,6 +110,42 @@ class SplashyThemeEngine : public QObject {
     Q_PROPERTY(QColor wiredHaloLo READ wiredHaloLo NOTIFY themeChanged)
     Q_PROPERTY(QColor wiredAccent READ wiredAccent NOTIFY themeChanged)
 
+    // Window Decoration (Splashy Aero-Wired KWin QML frame & GTK 3/4 CSD)
+    Q_PROPERTY(int decoRadius READ decoRadius NOTIFY themeChanged)
+    Q_PROPERTY(int decoTitleHeight READ decoTitleHeight NOTIFY themeChanged)
+    Q_PROPERTY(double decoActiveOpacity READ decoActiveOpacity NOTIFY themeChanged)
+    Q_PROPERTY(double decoInactiveOpacity READ decoInactiveOpacity NOTIFY themeChanged)
+    Q_PROPERTY(int decoSideBorder READ decoSideBorder NOTIFY themeChanged)
+    Q_PROPERTY(int decoBottomBorder READ decoBottomBorder NOTIFY themeChanged)
+    Q_PROPERTY(QColor decoBorderColor READ decoBorderColor NOTIFY themeChanged)
+
+    // Hover Popups & Stacked Window Previews
+    Q_PROPERTY(double hoverOpacity READ hoverOpacity NOTIFY themeChanged)
+    Q_PROPERTY(int hoverRadius READ hoverRadius NOTIFY themeChanged)
+    Q_PROPERTY(int hoverOpenDelayMs READ hoverOpenDelayMs NOTIFY themeChanged)
+    Q_PROPERTY(int hoverCloseDelayMs READ hoverCloseDelayMs NOTIFY themeChanged)
+    Q_PROPERTY(int previewCardWidth READ previewCardWidth NOTIFY themeChanged)
+    Q_PROPERTY(int previewStepPeek READ previewStepPeek NOTIFY themeChanged)
+    Q_PROPERTY(int previewMaxSteps READ previewMaxSteps NOTIFY themeChanged)
+
+    // Terminal & Shell Themes (Alacritty, Konsole, Kitty, Fish, Bash)
+    Q_PROPERTY(double termOpacity READ termOpacity NOTIFY themeChanged)
+    Q_PROPERTY(bool termBlur READ termBlur NOTIFY themeChanged)
+    Q_PROPERTY(QColor termBg READ termBg NOTIFY themeChanged)
+    Q_PROPERTY(QColor termFg READ termFg NOTIFY themeChanged)
+    Q_PROPERTY(QColor termCursor READ termCursor NOTIFY themeChanged)
+    Q_PROPERTY(QColor termBlue READ termBlue NOTIFY themeChanged)
+    Q_PROPERTY(QColor termPurple READ termPurple NOTIFY themeChanged)
+    Q_PROPERTY(QColor termRed READ termRed NOTIFY themeChanged)
+
+    // App & System Live-Sync Toggles
+    Q_PROPERTY(bool syncGtk READ syncGtk NOTIFY themeChanged)
+    Q_PROPERTY(bool syncTerminal READ syncTerminal NOTIFY themeChanged)
+    Q_PROPERTY(bool syncVscode READ syncVscode NOTIFY themeChanged)
+    Q_PROPERTY(bool syncZen READ syncZen NOTIFY themeChanged)
+    Q_PROPERTY(bool syncWindowDeco READ syncWindowDeco NOTIFY themeChanged)
+    Q_PROPERTY(bool syncIcons READ syncIcons NOTIFY themeChanged)
+
 public:
     explicit SplashyThemeEngine(QObject *parent = nullptr);
     static QString defaultThemePath();
@@ -203,12 +239,44 @@ public:
     bool wsShowBox() const { return m_wsShowBox; }
     int wsUnderlineWidth() const { return m_wsUnderlineWidth; }
 
-    QColor wiredGradTop() const { return QColor(m_wiredGradTop).isValid() ? QColor(m_wiredGradTop) : QColor(QStringLiteral("#f88eb2")); }
-    QColor wiredGradMid() const { return QColor(m_wiredGradMid).isValid() ? QColor(m_wiredGradMid) : QColor(QStringLiteral("#dc6ca2")); }
-    QColor wiredGradBot() const { return QColor(m_wiredGradBot).isValid() ? QColor(m_wiredGradBot) : QColor(QStringLiteral("#a672ee")); }
-    QColor wiredHaloHi() const { return QColor(m_wiredHaloHi).isValid() ? QColor(m_wiredHaloHi) : QColor(QStringLiteral("#924e7c")); }
-    QColor wiredHaloLo() const { return QColor(m_wiredHaloLo).isValid() ? QColor(m_wiredHaloLo) : QColor(QStringLiteral("#56345c")); }
-    QColor wiredAccent() const { return QColor(m_wiredAccent).isValid() ? QColor(m_wiredAccent) : QColor(QStringLiteral("#7ee0f6")); }
+    QColor wiredGradTop() const { return QColor(m_wiredGradTop).isValid() ? QColor(m_wiredGradTop) : QColor(QStringLiteral("#e6e2f0")); }
+    QColor wiredGradMid() const { return QColor(m_wiredGradMid).isValid() ? QColor(m_wiredGradMid) : QColor(QStringLiteral("#9e92b5")); }
+    QColor wiredGradBot() const { return QColor(m_wiredGradBot).isValid() ? QColor(m_wiredGradBot) : QColor(QStringLiteral("#6b588a")); }
+    QColor wiredHaloHi() const { return QColor(m_wiredHaloHi).isValid() ? QColor(m_wiredHaloHi) : QColor(QStringLiteral("#6e6680")); }
+    QColor wiredHaloLo() const { return QColor(m_wiredHaloLo).isValid() ? QColor(m_wiredHaloLo) : QColor(QStringLiteral("#3d374a")); }
+    QColor wiredAccent() const { return QColor(m_wiredAccent).isValid() ? QColor(m_wiredAccent) : QColor(QStringLiteral("#7f9ccf")); }
+
+    int decoRadius() const { return m_decoRadius; }
+    int decoTitleHeight() const { return m_decoTitleHeight; }
+    double decoActiveOpacity() const { return m_decoActiveOpacity; }
+    double decoInactiveOpacity() const { return m_decoInactiveOpacity; }
+    int decoSideBorder() const { return m_decoSideBorder; }
+    int decoBottomBorder() const { return m_decoBottomBorder; }
+    QColor decoBorderColor() const { return QColor(m_decoBorderColor).isValid() ? QColor(m_decoBorderColor) : runnerBorderColor(); }
+
+    double hoverOpacity() const { return m_hoverOpacity; }
+    int hoverRadius() const { return m_hoverRadius; }
+    int hoverOpenDelayMs() const { return m_hoverOpenDelayMs; }
+    int hoverCloseDelayMs() const { return m_hoverCloseDelayMs; }
+    int previewCardWidth() const { return m_previewCardWidth; }
+    int previewStepPeek() const { return m_previewStepPeek; }
+    int previewMaxSteps() const { return m_previewMaxSteps; }
+
+    double termOpacity() const { return m_termOpacity; }
+    bool termBlur() const { return m_termBlur; }
+    QColor termBg() const { return QColor(m_termBg).isValid() ? QColor(m_termBg) : runnerBgBottom(); }
+    QColor termFg() const { return QColor(m_termFg).isValid() ? QColor(m_termFg) : text(); }
+    QColor termCursor() const { return QColor(m_termCursor).isValid() ? QColor(m_termCursor) : runnerAccent(); }
+    QColor termBlue() const { return QColor(m_termBlue).isValid() ? QColor(m_termBlue) : wiredAccent(); }
+    QColor termPurple() const { return QColor(m_termPurple).isValid() ? QColor(m_termPurple) : QColor(QStringLiteral("#9578b8")); }
+    QColor termRed() const { return QColor(m_termRed).isValid() ? QColor(m_termRed) : QColor(QStringLiteral("#b84a5e")); }
+
+    bool syncGtk() const { return m_syncGtk; }
+    bool syncTerminal() const { return m_syncTerminal; }
+    bool syncVscode() const { return m_syncVscode; }
+    bool syncZen() const { return m_syncZen; }
+    bool syncWindowDeco() const { return m_syncWindowDeco; }
+    bool syncIcons() const { return m_syncIcons; }
 
     void setThemeFilePath(const QString &path);
 
@@ -309,13 +377,49 @@ private:
     bool m_wsShowBox = false;
     int m_wsUnderlineWidth = 12;
 
-    // 'wired' terminal fetch defaults
-    QString m_wiredGradTop = QStringLiteral("#f88eb2");
-    QString m_wiredGradMid = QStringLiteral("#dc6ca2");
-    QString m_wiredGradBot = QStringLiteral("#a672ee");
-    QString m_wiredHaloHi = QStringLiteral("#924e7c");
-    QString m_wiredHaloLo = QStringLiteral("#56345c");
-    QString m_wiredAccent = QStringLiteral("#7ee0f6");
+    // 'wired' terminal fetch defaults (monochrome silver-white -> lavender-gray -> deep purple + steel-blue accent)
+    QString m_wiredGradTop = QStringLiteral("#e6e2f0");
+    QString m_wiredGradMid = QStringLiteral("#9e92b5");
+    QString m_wiredGradBot = QStringLiteral("#6b588a");
+    QString m_wiredHaloHi = QStringLiteral("#6e6680");
+    QString m_wiredHaloLo = QStringLiteral("#3d374a");
+    QString m_wiredAccent = QStringLiteral("#7f9ccf");
+
+    // Window Decoration defaults (Splashy Aero-Wired)
+    int m_decoRadius = 13;
+    int m_decoTitleHeight = 34;
+    double m_decoActiveOpacity = 0.84;
+    double m_decoInactiveOpacity = 0.74;
+    int m_decoSideBorder = 2;
+    int m_decoBottomBorder = 3;
+    QString m_decoBorderColor = QStringLiteral("#9e82d4");
+
+    // Hover & Stacked Window Preview defaults
+    double m_hoverOpacity = 0.92;
+    int m_hoverRadius = 12;
+    int m_hoverOpenDelayMs = 140;
+    int m_hoverCloseDelayMs = 240;
+    int m_previewCardWidth = 288;
+    int m_previewStepPeek = 24;
+    int m_previewMaxSteps = 4;
+
+    // Terminal theme defaults
+    double m_termOpacity = 0.88;
+    bool m_termBlur = true;
+    QString m_termBg;
+    QString m_termFg;
+    QString m_termCursor;
+    QString m_termBlue = QStringLiteral("#7f9ccf");
+    QString m_termPurple = QStringLiteral("#9578b8");
+    QString m_termRed = QStringLiteral("#b84a5e");
+
+    // Live-sync integration toggles
+    bool m_syncGtk = true;
+    bool m_syncTerminal = true;
+    bool m_syncVscode = true;
+    bool m_syncZen = true;
+    bool m_syncWindowDeco = true;
+    bool m_syncIcons = true;
 
     // widgetId -> (key -> value)
     QMap<QString, QMap<QString, QString>> m_widgetAttrs;

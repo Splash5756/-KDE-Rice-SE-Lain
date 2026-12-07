@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-<rect x="3" y="7" width="16" height="10" rx="1.5" stroke="{{iconPrimary}}" stroke-width="1.6"/>
-        <line x1="21" y1="10" x2="21" y2="14" stroke="{{iconPrimary}}" stroke-width="1.8"/>
-        <polyline points="11.5,8.5 8.5,12.2 12,12.2 10.5,15.5 14,11.6 10.8,11.6" stroke="{{iconAccent}}" stroke-width="1.4"/>
+<rect x="2.5" y="6.8" width="16.8" height="10.4" rx="1.8" stroke="{{iconAccent}}" stroke-width="1.6"/>
+        <line x1="21.3" y1="10" x2="21.3" y2="14" stroke="{{iconAccent}}" stroke-width="1.8"/>
+        <rect x="5" y="9.2" width="11.8" height="5.6" rx="0.8" fill="{{iconPrimary}}" fill-opacity="0.35"/>
+        <polyline points="11.8,8.3 8.8,12.2 11.6,12.2 10.2,15.7 13.6,11.6 10.8,11.6" stroke="{{iconAccent}}" stroke-width="1.5"/>
 </svg>

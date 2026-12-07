@@ -10,6 +10,8 @@ PlasmoidItem {
     id: root
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    toolTipMainText: ""
+    toolTipSubText: ""
     readonly property var cfg: plasmoid.configuration
     property date now: new Date()
     property int calYear: now.getFullYear()
@@ -37,9 +39,9 @@ PlasmoidItem {
 
     NotificationManager.Notifications {
         id: notifModel
-        showExpired: false
+        showExpired: true
         showDismissed: false
-        limit: 25
+        limit: 50
     }
 
     Timer {
@@ -51,9 +53,331 @@ PlasmoidItem {
 
     // Left Floating Panel content (Notifications + Clock/Date + Weather)
     compactRepresentation: Item {
+        id: infoCompact
         Layout.preferredWidth: barRow.implicitWidth + 20
         Layout.minimumWidth: barRow.implicitWidth + 20
         Layout.fillHeight: true
+
+        property var topNotifApps: []
+        property var todayNotes: []
+
+        function rebuildTopNotifApps() {
+            const byApp = {}
+            const order = []
+            for (let i = 0; i < notifModel.count; ++i) {
+                const idx = notifModel.index(i, 0)
+                const rawName = String(notifModel.data(idx, NotificationManager.Notifications.ApplicationNameRole) || "").trim()
+                const fallbackName = String(notifModel.data(idx, NotificationManager.Notifications.SummaryRole) || "").trim()
+                const appName = rawName.length > 0 ? rawName : (fallbackName.length > 0 ? fallbackName : (splashyTheme.tr.info_notification_fallback || "Notification"))
+                const appIcon = String(notifModel.data(idx, NotificationManager.Notifications.ApplicationIconNameRole) || "")
+                const grpCount = Number(notifModel.data(idx, NotificationManager.Notifications.GroupChildrenCountRole) || 0)
+                const addCount = grpCount > 0 ? grpCount : 1
+                if (!byApp[appName]) {
+                    byApp[appName] = { name: appName, icon: appIcon.length > 0 ? appIcon : "notifications", count: 0 }
+                    order.push(appName)
+                }
+                byApp[appName].count += addCount
+            }
+            const res = []
+            for (let k = 0; k < Math.min(5, order.length); ++k) {
+                res.push(byApp[order[k]])
+            }
+            topNotifApps = res
+        }
+
+        function rebuildTodayNotes() {
+            const d = root.now
+            const todayTag = "[" + Qt.formatDate(d, "dd.MM.yyyy") + "]"
+            const dateTagRe = /^\[\d{2}\.\d{2}\.\d{4}\]\s*/
+            const y = d.getFullYear(), m = d.getMonth(), day = d.getDate()
+            const notes = notesStore.notes || []
+            const out = []
+            for (let i = 0; i < notes.length; ++i) {
+                const n = notes[i]
+                const txt = String(n.text || "").trim()
+                if (txt.length === 0) continue
+                let match = false
+                let clean = txt
+                if (txt.startsWith(todayTag)) {
+                    match = true
+                    clean = txt.substring(todayTag.length).trim()
+                } else if (!dateTagRe.test(txt) && n.created) {
+                    const cd = new Date(Number(n.created) * 1000)
+                    if (cd.getFullYear() === y && cd.getMonth() === m && cd.getDate() === day) {
+                        match = true
+                    }
+                }
+                if (match && clean.length > 0) {
+                    out.push({ text: clean, done: Boolean(n.done) })
+                }
+            }
+            todayNotes = out
+        }
+
+        function longDateString() {
+            const loc = Qt.locale(splashyTheme.resolvedLanguage === "tr" ? "tr_TR" : "en_US")
+            return loc.toString(root.now, splashyTheme.resolvedLanguage === "tr" ? "d MMMM yyyy, dddd" : "dddd, MMMM d, yyyy")
+        }
+
+        Connections {
+            target: root
+            function onExpandedChanged() {
+                if (root.expanded) infoHover.hideNow()
+            }
+        }
+
+        SplashyHoverPopup {
+            id: infoHover
+            theme: splashyTheme
+            location: Plasmoid.location
+            minCardWidth: 220
+            maxCardWidth: 320
+            contentWidth: activeTag === "notifications"
+                ? 230
+                : (activeTag === "clock" ? 255 : 265)
+            contentHeight: activeTag === "notifications"
+                ? notifHoverCol.implicitHeight
+                : (activeTag === "clock" ? clockHoverCol.implicitHeight : weatherHoverCol.implicitHeight)
+
+            onAboutToShow: tag => {
+                if (tag === "notifications") infoCompact.rebuildTopNotifApps()
+                else if (tag === "clock") {
+                    root.now = new Date()
+                    infoCompact.rebuildTodayNotes()
+                }
+            }
+
+            // 1. Notifications Hover: Last 5 apps + counts
+            ColumnLayout {
+                id: notifHoverCol
+                visible: infoHover.activeTag === "notifications"
+                width: parent.width
+                spacing: 7
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Kirigami.Icon { Layout.preferredWidth: 15; Layout.preferredHeight: 15; source: "notifications" }
+                    Text {
+                        text: splashyTheme.tr.info_notifications || "Notifications"
+                        color: splashyTheme.text
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: splashyTheme.baseFontSize + 1
+                        font.bold: true
+                    }
+                    Item { Layout.fillWidth: true }
+                    Rectangle {
+                        visible: notifModel.count > 0
+                        Layout.preferredWidth: totBadge.implicitWidth + 10
+                        Layout.preferredHeight: 18
+                        radius: 6
+                        color: splashyTheme.withAlpha(splashyTheme.panelActive, 0.7)
+                        Text {
+                            id: totBadge
+                            anchors.centerIn: parent
+                            text: String(notifModel.count)
+                            color: splashyTheme.text
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: 9
+                            font.bold: true
+                        }
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; height: 1; color: splashyTheme.withAlpha(splashyTheme.panelSeparatorColor, 0.55) }
+
+                Repeater {
+                    model: infoCompact.topNotifApps
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 7
+                        Kirigami.Icon { Layout.preferredWidth: 15; Layout.preferredHeight: 15; source: modelData.icon }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.name
+                            color: splashyTheme.textSecondary
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize
+                            elide: Text.ElideRight
+                        }
+                        Rectangle {
+                            Layout.preferredWidth: appCnt.implicitWidth + 10
+                            Layout.preferredHeight: 17
+                            radius: 5
+                            color: splashyTheme.withAlpha(splashyTheme.runnerAccent, 0.25)
+                            border.width: 1
+                            border.color: splashyTheme.withAlpha(splashyTheme.runnerAccent, 0.5)
+                            Text {
+                                id: appCnt
+                                anchors.centerIn: parent
+                                text: String(modelData.count)
+                                color: splashyTheme.text
+                                font.family: splashyTheme.monoFont
+                                font.pixelSize: 9
+                                font.bold: true
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    visible: infoCompact.topNotifApps.length === 0
+                    text: splashyTheme.tr.info_no_notifications || "No notifications"
+                    color: splashyTheme.muted
+                    font.family: splashyTheme.monoFont
+                    font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                }
+            }
+
+            // 2. Clock & Calendar Hover: Long date + today's notes
+            ColumnLayout {
+                id: clockHoverCol
+                visible: infoHover.activeTag === "clock"
+                width: parent.width
+                spacing: 7
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Text {
+                            Layout.fillWidth: true
+                            text: infoCompact.longDateString()
+                            color: splashyTheme.text
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize + 1
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            text: Qt.formatDateTime(root.now, "HH:mm") + " · " + (splashyTheme.tr.hover_today_notes || "Today's Notes")
+                            color: splashyTheme.muted
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                        }
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; height: 1; color: splashyTheme.withAlpha(splashyTheme.panelSeparatorColor, 0.55) }
+
+                Repeater {
+                    model: infoCompact.todayNotes.slice(0, 6)
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Rectangle {
+                            Layout.preferredWidth: 6
+                            Layout.preferredHeight: 6
+                            radius: 3
+                            color: modelData.done ? splashyTheme.muted : splashyTheme.runnerAccent
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.text
+                            color: modelData.done ? splashyTheme.muted : splashyTheme.textSecondary
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize
+                            font.strikeout: modelData.done
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                Text {
+                    visible: infoCompact.todayNotes.length === 0
+                    text: splashyTheme.tr.hover_no_today_notes || "No notes for today"
+                    color: splashyTheme.muted
+                    font.family: splashyTheme.monoFont
+                    font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                }
+            }
+
+            // 3. Detailed Weather Hover
+            ColumnLayout {
+                id: weatherHoverCol
+                visible: infoHover.activeTag === "weather"
+                width: parent.width
+                spacing: 8
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Kirigami.Icon {
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 32
+                        source: weather.ok ? weather.iconName : "weather-clouds"
+                    }
+                    Text {
+                        text: weather.ok ? (Math.round(weather.temperature) + "°C") : "--°"
+                        color: splashyTheme.text
+                        font.family: splashyTheme.serifFont
+                        font.pixelSize: 26
+                        font.bold: true
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Text {
+                            Layout.fillWidth: true
+                            text: weather.ok ? weather.condition : (splashyTheme.tr.info_no_weather || "Weather unavailable")
+                            color: splashyTheme.text
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize + 1
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            visible: weather.ok && weather.resolvedLocation.length > 0
+                            Layout.fillWidth: true
+                            text: weather.resolvedLocation
+                            color: splashyTheme.muted
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                Rectangle { visible: weather.ok; Layout.fillWidth: true; height: 1; color: splashyTheme.withAlpha(splashyTheme.panelSeparatorColor, 0.55) }
+
+                GridLayout {
+                    visible: weather.ok
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: 12
+                    rowSpacing: 4
+
+                    Text {
+                        text: (splashyTheme.tr.info_feels_like || "Feels like") + ": " + Math.round(weather.feelsLike) + "°C"
+                        color: splashyTheme.textSecondary
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                    }
+                    Text {
+                        text: (splashyTheme.tr.info_min || "Min") + "/" + (splashyTheme.tr.info_max || "Max") + ": " + Math.round(weather.tempMin) + "° / " + Math.round(weather.tempMax) + "°"
+                        color: splashyTheme.runnerAccent
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                    }
+                    Text {
+                        text: (splashyTheme.tr.hover_humidity || "Humidity") + ": " + weather.humidity + "%"
+                        color: splashyTheme.textSecondary
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                    }
+                    Text {
+                        text: (splashyTheme.tr.hover_wind || "Wind") + ": " + Math.round(weather.windSpeed) + " " + (splashyTheme.tr.info_wind_kmh || "km/h")
+                        color: splashyTheme.textSecondary
+                        font.family: splashyTheme.monoFont
+                        font.pixelSize: Math.max(9, splashyTheme.baseFontSize - 1)
+                    }
+                }
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -61,41 +385,64 @@ PlasmoidItem {
             radius: Math.max(6, splashyTheme.panelCornerRadius - 4)
             color: root.expanded
                 ? splashyTheme.withAlpha(splashyTheme.panelActive, 0.7)
-                : (pillMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.7) : "transparent")
+                : ((notifZoneMa.containsMouse || clockZoneMa.containsMouse || weatherZoneMa.containsMouse)
+                    ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.55)
+                    : "transparent")
             Behavior on color { ColorAnimation { duration: 120 } }
 
             Row {
                 id: barRow
                 anchors.centerIn: parent
-                spacing: 10
+                spacing: 6
 
-                // Notifications bell + badge
-                Row {
+                // Notifications bell + badge zone
+                Rectangle {
+                    id: notifZone
                     visible: cfg.showNotifications
-                    spacing: 5
+                    width: notifInnerRow.implicitWidth + 8
+                    height: 28
+                    radius: Math.max(5, splashyTheme.panelCornerRadius - 5)
                     anchors.verticalCenter: parent.verticalCenter
+                    color: notifZoneMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.75) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
 
-                    Item {
-                        width: 18; height: 18
-                        anchors.verticalCenter: parent.verticalCenter
-                        Kirigami.Icon { anchors.fill: parent; source: "notifications" }
-                        Rectangle {
+                    Row {
+                        id: notifInnerRow
+                        anchors.centerIn: parent
+                        spacing: 5
+
+                        Item {
+                            width: 18; height: 18
+                            anchors.verticalCenter: parent.verticalCenter
+                            Kirigami.Icon { anchors.fill: parent; source: "notifications" }
+                            Rectangle {
+                                visible: notifModel.count > 0
+                                width: 7; height: 7; radius: 3.5
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                color: splashyTheme.accent
+                            }
+                        }
+
+                        Text {
                             visible: notifModel.count > 0
-                            width: 7; height: 7; radius: 3.5
-                            anchors.top: parent.top
-                            anchors.right: parent.right
+                            text: String(notifModel.count)
                             color: splashyTheme.accent
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize + 1
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
                         }
                     }
 
-                    Text {
-                        visible: notifModel.count > 0
-                        text: String(notifModel.count)
-                        color: splashyTheme.accent
-                        font.family: splashyTheme.monoFont
-                        font.pixelSize: splashyTheme.baseFontSize + 1
-                        font.bold: true
-                        anchors.verticalCenter: parent.verticalCenter
+                    MouseArea {
+                        id: notifZoneMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: if (!root.expanded) infoHover.enter("notifications", notifZone)
+                        onExited: infoHover.leave("notifications")
+                        onClicked: { infoHover.hideNow(); root.expanded = !root.expanded }
                     }
                 }
 
@@ -106,25 +453,46 @@ PlasmoidItem {
                     color: splashyTheme.withAlpha(splashyTheme.panelSeparatorColor, 0.85)
                 }
 
-                // Clock & Date
-                Row {
+                // Clock & Date zone
+                Rectangle {
+                    id: clockZone
                     visible: cfg.showClock
-                    spacing: 6
+                    width: clockInnerRow.implicitWidth + 8
+                    height: 28
+                    radius: Math.max(5, splashyTheme.panelCornerRadius - 5)
                     anchors.verticalCenter: parent.verticalCenter
-                    Text {
-                        text: Qt.formatDateTime(root.now, "HH:mm")
-                        color: splashyTheme.text
-                        font.family: splashyTheme.monoFont
-                        font.pixelSize: splashyTheme.baseFontSize + 2
-                        font.bold: true
-                        anchors.verticalCenter: parent.verticalCenter
+                    color: clockZoneMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.75) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
+                    Row {
+                        id: clockInnerRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Text {
+                            text: Qt.formatDateTime(root.now, "HH:mm")
+                            color: splashyTheme.text
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize + 2
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Text {
+                            text: Qt.formatDateTime(root.now, "dd.MM")
+                            color: splashyTheme.textSecondary
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                     }
-                    Text {
-                        text: Qt.formatDateTime(root.now, "dd.MM")
-                        color: splashyTheme.textSecondary
-                        font.family: splashyTheme.monoFont
-                        font.pixelSize: splashyTheme.baseFontSize
-                        anchors.verticalCenter: parent.verticalCenter
+
+                    MouseArea {
+                        id: clockZoneMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: if (!root.expanded) infoHover.enter("clock", clockZone)
+                        onExited: infoHover.leave("clock")
+                        onClicked: { infoHover.hideNow(); root.expanded = !root.expanded }
                     }
                 }
 
@@ -135,28 +503,41 @@ PlasmoidItem {
                     color: splashyTheme.withAlpha(splashyTheme.panelSeparatorColor, 0.85)
                 }
 
-                // Weather
-                Row {
+                // Weather zone
+                Rectangle {
+                    id: weatherZone
                     visible: cfg.showWeather
-                    spacing: 5
+                    width: weatherInnerRow.implicitWidth + 8
+                    height: 28
+                    radius: Math.max(5, splashyTheme.panelCornerRadius - 5)
                     anchors.verticalCenter: parent.verticalCenter
-                    Kirigami.Icon { width: 17; height: 17; source: "weather-clouds"; anchors.verticalCenter: parent.verticalCenter }
-                    Text {
-                        text: weather.ok ? (Math.round(weather.temperature) + "°C") : "--°"
-                        color: splashyTheme.text
-                        font.family: splashyTheme.monoFont
-                        font.pixelSize: splashyTheme.baseFontSize + 1
-                        anchors.verticalCenter: parent.verticalCenter
+                    color: weatherZoneMa.containsMouse ? splashyTheme.withAlpha(splashyTheme.panelHover, 0.75) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
+                    Row {
+                        id: weatherInnerRow
+                        anchors.centerIn: parent
+                        spacing: 5
+                        Kirigami.Icon { width: 17; height: 17; source: weather.ok ? weather.iconName : "weather-clouds"; anchors.verticalCenter: parent.verticalCenter }
+                        Text {
+                            text: weather.ok ? (Math.round(weather.temperature) + "°C") : "--°"
+                            color: splashyTheme.text
+                            font.family: splashyTheme.monoFont
+                            font.pixelSize: splashyTheme.baseFontSize + 1
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        id: weatherZoneMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: if (!root.expanded) infoHover.enter("weather", weatherZone)
+                        onExited: infoHover.leave("weather")
+                        onClicked: { infoHover.hideNow(); root.expanded = !root.expanded }
                     }
                 }
-            }
-
-            MouseArea {
-                id: pillMa
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.expanded = !root.expanded
             }
         }
     }
@@ -416,6 +797,12 @@ PlasmoidItem {
                                 Layout.fillWidth: true
                                 spacing: 10
 
+                                Kirigami.Icon {
+                                    Layout.preferredWidth: 28
+                                    Layout.preferredHeight: 28
+                                    source: weather.ok ? weather.iconName : "weather-clouds"
+                                }
+
                                 Text {
                                     text: weather.ok ? (Math.round(weather.temperature) + "°") : "--°"
                                     color: splashyTheme.text
@@ -536,7 +923,12 @@ PlasmoidItem {
                                 MouseArea {
                                     id: clrMa; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor
                                     onClicked: mouse => {
-                                        if (mouse.button === Qt.LeftButton) notifModel.clear(NotificationManager.Notifications.ClearExpired)
+                                        if (mouse.button === Qt.LeftButton) {
+                                            notifModel.clear(NotificationManager.Notifications.ClearExpired)
+                                            for (let i = notifModel.count - 1; i >= 0; --i) {
+                                                notifModel.close(notifModel.index(i, 0))
+                                            }
+                                        }
                                         mouse.accepted = true
                                     }
                                 }

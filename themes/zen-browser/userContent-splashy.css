@@ -1,0 +1,28 @@
+/* Splashy Suite — Zen Browser New Tab & Internal Pages (userContent) */
+
+@-moz-document url("about:newtab"), url("about:home"), url("about:blank") {
+  body {
+    background-color: #0e0b16 !important;
+    background-image: radial-gradient(circle at 50% 0%, rgba(92, 68, 138, 0.22), transparent 62%) !important;
+    color: #e8e0f5 !important;
+  }
+
+  .search-wrapper .search-handoff-button,
+  .search-wrapper input {
+    background: linear-gradient(180deg, rgba(35, 25, 52, 0.92), rgba(21, 15, 34, 0.95)) !important;
+    border: 1px solid rgba(133, 123, 150, 0.65) !important;
+    border-radius: 13px !important;
+    color: #e8e0f5 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  }
+
+  .top-site-outer .tile {
+    background-color: rgba(27, 20, 41, 0.92) !important;
+    border: 1px solid rgba(133, 123, 150, 0.35) !important;
+    border-radius: 12px !important;
+  }
+
+  .top-site-outer:hover .tile {
+    border-color: rgba(183, 142, 240, 0.75) !important;
+  }
+}

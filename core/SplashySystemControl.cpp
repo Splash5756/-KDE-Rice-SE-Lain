@@ -29,8 +29,14 @@ QString readSmallFile(const QString &path) {
     return QString::fromUtf8(f.readAll()).trimmed();
 }
 
-QString runQuick(const QString &prog, const QStringList &args, int timeoutMs = 400) {
+QString runQuick(const QString &prog, const QStringList &args, int timeoutMs = 400, bool forceCLocale = true) {
     QProcess p;
+    if (forceCLocale) {
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+        env.insert(QStringLiteral("LANG"), QStringLiteral("C"));
+        p.setProcessEnvironment(env);
+    }
     p.start(prog, args);
     if (!p.waitForFinished(timeoutMs)) {
         p.kill();
@@ -199,6 +205,16 @@ void SplashySystemControl::refreshNow() {
     readBattery();
     readBrightness();
     readAudio();
+    readAudioDeviceNames();
+    readNetworkAndBt();
+    readPowerProfile();
+    emit updated();
+}
+
+void SplashySystemControl::refreshHoverDetails() {
+    readBattery();
+    readAudio();
+    readAudioDeviceNames();
     readNetworkAndBt();
     readPowerProfile();
     emit updated();
@@ -208,6 +224,52 @@ void SplashySystemControl::readBattery() {
     if (!m_batteryPresent || m_batteryDir.isEmpty()) return;
     m_batteryPercent = readSmallFile(m_batteryDir + QStringLiteral("/capacity")).toInt();
     m_batteryStatus = readSmallFile(m_batteryDir + QStringLiteral("/status"));
+    m_batteryMinutesRemaining = -1;
+    m_batteryPowerWatts = 0.0;
+
+    auto readDouble = [&](const QString &file) -> double {
+        bool ok = false;
+        const double v = readSmallFile(m_batteryDir + QLatin1Char('/') + file).toDouble(&ok);
+        return ok ? v : -1.0;
+    };
+
+    const bool charging = m_batteryStatus.contains(QStringLiteral("Charging"), Qt::CaseInsensitive)
+        && !m_batteryStatus.contains(QStringLiteral("Discharging"), Qt::CaseInsensitive);
+    const bool discharging = m_batteryStatus.contains(QStringLiteral("Discharging"), Qt::CaseInsensitive);
+
+    const double energyNow = readDouble(QStringLiteral("energy_now"));
+    const double energyFull = readDouble(QStringLiteral("energy_full"));
+    const double powerNow = readDouble(QStringLiteral("power_now"));
+
+    if (energyNow >= 0.0 && energyFull > 0.0 && powerNow > 1000.0) {
+        m_batteryPowerWatts = powerNow / 1000000.0;
+        double hours = -1.0;
+        if (discharging) hours = energyNow / powerNow;
+        else if (charging && energyFull > energyNow) hours = (energyFull - energyNow) / powerNow;
+        if (hours > 0.0) {
+            const int mins = int(qRound(hours * 60.0));
+            if (mins >= 1 && mins <= 99 * 60) m_batteryMinutesRemaining = mins;
+        }
+        return;
+    }
+
+    const double chargeNow = readDouble(QStringLiteral("charge_now"));
+    const double chargeFull = readDouble(QStringLiteral("charge_full"));
+    const double currentNow = readDouble(QStringLiteral("current_now"));
+    const double voltageNow = readDouble(QStringLiteral("voltage_now"));
+
+    if (currentNow > 1000.0 && voltageNow > 1000.0) {
+        m_batteryPowerWatts = (currentNow / 1000000.0) * (voltageNow / 1000000.0);
+    }
+    if (chargeNow >= 0.0 && chargeFull > 0.0 && currentNow > 1000.0) {
+        double hours = -1.0;
+        if (discharging) hours = chargeNow / currentNow;
+        else if (charging && chargeFull > chargeNow) hours = (chargeFull - chargeNow) / currentNow;
+        if (hours > 0.0) {
+            const int mins = int(qRound(hours * 60.0));
+            if (mins >= 1 && mins <= 99 * 60) m_batteryMinutesRemaining = mins;
+        }
+    }
 }
 
 void SplashySystemControl::readBrightness() {
@@ -265,21 +327,101 @@ void SplashySystemControl::readAudio() {
     m_micMuted = mMute.contains(QStringLiteral("yes"), Qt::CaseInsensitive);
 }
 
+void SplashySystemControl::readAudioDeviceNames() {
+    const QString defSink = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-default-sink")}, 500, true);
+    if (!defSink.isEmpty()) {
+        const QString rawSinks = runQuick(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sinks")}, 700, false);
+        QString curName, curDesc;
+        bool matched = false;
+        auto check = [&]() {
+            if (curName == defSink && !curDesc.isEmpty()) {
+                m_defaultOutputName = curDesc;
+                matched = true;
+            }
+            curName.clear();
+            curDesc.clear();
+        };
+        for (const QString &line : rawSinks.split('\n')) {
+            const QString t = line.trimmed();
+            if (t.startsWith(QStringLiteral("Sink #")) || t.startsWith(QStringLiteral("Hedef #"))) {
+                check();
+                if (matched) break;
+            } else if (t.startsWith(QStringLiteral("Name:")) || t.startsWith(QStringLiteral("Ad:"))) {
+                curName = t.section(':', 1).trimmed();
+            } else if (t.startsWith(QStringLiteral("Description:")) || t.startsWith(QStringLiteral("Açıklama:"))) {
+                curDesc = t.section(':', 1).trimmed();
+            }
+        }
+        if (!matched) check();
+        if (!matched) m_defaultOutputName = defSink;
+    }
+
+    const QString defSrc = runQuick(QStringLiteral("pactl"), {QStringLiteral("get-default-source")}, 500, true);
+    if (!defSrc.isEmpty()) {
+        const QString rawSrcs = runQuick(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sources")}, 700, false);
+        QString curName, curDesc;
+        bool matched = false;
+        auto check = [&]() {
+            if (curName == defSrc && !curDesc.isEmpty()) {
+                m_defaultInputName = curDesc;
+                matched = true;
+            }
+            curName.clear();
+            curDesc.clear();
+        };
+        for (const QString &line : rawSrcs.split('\n')) {
+            const QString t = line.trimmed();
+            if (t.startsWith(QStringLiteral("Source #")) || t.startsWith(QStringLiteral("Kaynak #"))) {
+                check();
+                if (matched) break;
+            } else if (t.startsWith(QStringLiteral("Name:")) || t.startsWith(QStringLiteral("Ad:"))) {
+                curName = t.section(':', 1).trimmed();
+            } else if (t.startsWith(QStringLiteral("Description:")) || t.startsWith(QStringLiteral("Açıklama:"))) {
+                curDesc = t.section(':', 1).trimmed();
+            }
+        }
+        if (!matched) check();
+        if (!matched) m_defaultInputName = defSrc;
+    }
+}
+
 void SplashySystemControl::readNetworkAndBt() {
-    const QString radio = runQuick(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi")});
-    m_wifiEnabled = (radio == QStringLiteral("enabled"));
+    const QString radio = runQuick(QStringLiteral("nmcli"), {QStringLiteral("radio"), QStringLiteral("wifi")}, 600, true);
+    m_wifiEnabled = (radio.compare(QStringLiteral("enabled"), Qt::CaseInsensitive) == 0);
     m_wifiIp.clear();
+    m_wifiSignal = 0;
     if (m_wifiEnabled) {
-        const QString act = runQuick(QStringLiteral("nmcli"), {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("ACTIVE,SSID"), QStringLiteral("dev"), QStringLiteral("wifi")});
+        const QString act = runQuick(
+            QStringLiteral("nmcli"),
+            {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("ACTIVE,SIGNAL,SSID"), QStringLiteral("dev"), QStringLiteral("wifi"), QStringLiteral("list"), QStringLiteral("--rescan"), QStringLiteral("no")},
+            900, true);
         m_wifiName.clear();
         for (const QString &line : act.split('\n')) {
             if (line.startsWith(QStringLiteral("yes:"))) {
-                m_wifiName = line.mid(4).trimmed();
+                const QString rest = line.mid(4);
+                const int sep = rest.indexOf(':');
+                if (sep > 0) {
+                    m_wifiSignal = qBound(0, rest.left(sep).toInt(), 100);
+                    m_wifiName = rest.mid(sep + 1).trimmed();
+                } else {
+                    m_wifiName = rest.trimmed();
+                }
                 break;
             }
         }
+        // Fallback when AP is hidden or cache hasn't refreshed yet
+        if (m_wifiName.isEmpty()) {
+            const QString devs = runQuick(QStringLiteral("nmcli"), {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("TYPE,STATE,CONNECTION"), QStringLiteral("dev")}, 600, true);
+            for (const QString &line : devs.split('\n')) {
+                if (line.startsWith(QStringLiteral("wifi:connected:"))) {
+                    m_wifiName = line.mid(15).trimmed();
+                    if (m_wifiSignal <= 0) m_wifiSignal = 75;
+                    break;
+                }
+            }
+        }
         if (!m_wifiName.isEmpty()) {
-            const QString ipOut = runQuick(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("IP4.ADDRESS"), QStringLiteral("con"), QStringLiteral("show"), m_wifiName});
+            const QString ipOut = runQuick(QStringLiteral("nmcli"), {QStringLiteral("-g"), QStringLiteral("IP4.ADDRESS"), QStringLiteral("con"), QStringLiteral("show"), m_wifiName}, 600, true);
             m_wifiIp = ipOut.section('\n', 0, 0).section('/', 0, 0).trimmed();
         }
     } else {
@@ -288,6 +430,18 @@ void SplashySystemControl::readNetworkAndBt() {
 
     const QString bt = runQuick(QStringLiteral("bluetoothctl"), {QStringLiteral("show")});
     m_bluetoothEnabled = bt.contains(QStringLiteral("Powered: yes"));
+    m_bluetoothConnected = false;
+    if (m_bluetoothEnabled) {
+        const QString btConn = runQuick(QStringLiteral("bluetoothctl"), {QStringLiteral("devices"), QStringLiteral("Connected")});
+        m_bluetoothConnected = btConn.contains(QStringLiteral("Device "));
+        if (m_bluetoothConnected) {
+            readConnectedBluetoothDetails(btConn);
+        } else {
+            m_connectedBluetoothDevices.clear();
+        }
+    } else {
+        m_connectedBluetoothDevices.clear();
+    }
 
     // Read KWin Night Light status (lightweight D-Bus property check)
     QDBusInterface nlIface(
@@ -302,8 +456,154 @@ void SplashySystemControl::readNetworkAndBt() {
 }
 
 void SplashySystemControl::readPowerProfile() {
+    // 1. Prefer KDE PowerDevil PowerProfile D-Bus interface (stays 100% synced with KDE Power Management)
+    QDBusInterface pd(
+        QStringLiteral("org.kde.Solid.PowerManagement"),
+        QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+        QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+        QDBusConnection::sessionBus());
+    if (pd.isValid()) {
+        QDBusReply<QString> rep = pd.call(QStringLiteral("currentProfile"));
+        if (rep.isValid() && !rep.value().trimmed().isEmpty()) {
+            m_powerProfile = rep.value().trimmed();
+            return;
+        }
+    }
     const QString p = runQuick(QStringLiteral("powerprofilesctl"), {QStringLiteral("get")});
     if (!p.isEmpty()) m_powerProfile = p;
+}
+
+void SplashySystemControl::readConnectedBluetoothDetails(const QString &btConnOut) {
+    // Map active PulseAudio/PipeWire Bluetooth card profiles by uppercase MAC
+    QMap<QString, QString> activeProfiles;
+    const QString cardsOut = runQuick(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("cards")}, 800);
+    QString curCardMac;
+    for (const QString &line : cardsOut.split('\n')) {
+        const QString t = line.trimmed();
+        if (t.startsWith(QStringLiteral("Card #"))) {
+            curCardMac.clear();
+        } else if (t.startsWith(QStringLiteral("Name:")) && t.contains(QStringLiteral("bluez_card."))) {
+            QString raw = t.section(QStringLiteral("bluez_card."), 1).trimmed();
+            raw.replace('_', ':');
+            curCardMac = raw.toUpper();
+        } else if (!curCardMac.isEmpty() && t.startsWith(QStringLiteral("Active Profile:"))) {
+            const QString prof = t.mid(15).trimmed().toLower();
+            if (prof.contains(QStringLiteral("a2dp"))) {
+                if (prof.contains(QStringLiteral("ldac"))) activeProfiles[curCardMac] = QStringLiteral("Audio (LDAC)");
+                else if (prof.contains(QStringLiteral("aptx"))) activeProfiles[curCardMac] = QStringLiteral("Audio (aptX)");
+                else if (prof.contains(QStringLiteral("aac"))) activeProfiles[curCardMac] = QStringLiteral("Audio (AAC)");
+                else activeProfiles[curCardMac] = QStringLiteral("Audio (A2DP)");
+            } else if (prof.contains(QStringLiteral("headset")) || prof.contains(QStringLiteral("handsfree")) || prof.contains(QStringLiteral("hfp")) || prof.contains(QStringLiteral("hsp"))) {
+                activeProfiles[curCardMac] = QStringLiteral("Call / Mic (HFP)");
+            } else if (prof != QStringLiteral("off") && !prof.isEmpty()) {
+                activeProfiles[curCardMac] = prof;
+            }
+        }
+    }
+
+    QVariantList result;
+    static const QRegularExpression batParenRe(QStringLiteral("\\((\\d+)\\)"));
+    for (const QString &line : btConnOut.split('\n', Qt::SkipEmptyParts)) {
+        if (!line.startsWith(QStringLiteral("Device "))) continue;
+        const QString rest = line.mid(7).trimmed();
+        const QString mac = rest.section(' ', 0, 0).trimmed();
+        const QString name = rest.section(' ', 1).trimmed();
+        if (mac.isEmpty()) continue;
+
+        const QString info = runQuick(QStringLiteral("bluetoothctl"), {QStringLiteral("info"), mac}, 700);
+        int battery = -1;
+        QString icon = QStringLiteral("bluetooth-connected");
+        QStringList modes;
+
+        const QString upperMac = mac.toUpper();
+        if (activeProfiles.contains(upperMac)) {
+            modes.append(activeProfiles.value(upperMac));
+        }
+
+        bool hasAudio = false, hasCall = false, hasInput = false;
+        for (const QString &il : info.split('\n')) {
+            const QString it = il.trimmed();
+            if (it.startsWith(QStringLiteral("Battery Percentage:"))) {
+                const auto m = batParenRe.match(it);
+                if (m.hasMatch()) battery = qBound(0, m.captured(1).toInt(), 100);
+            } else if (it.startsWith(QStringLiteral("Icon:"))) {
+                const QString ic = it.mid(5).trimmed().toLower();
+                if (ic.contains(QStringLiteral("headset")) || ic.contains(QStringLiteral("headphone"))) icon = QStringLiteral("audio-headphones");
+                else if (ic.contains(QStringLiteral("mouse"))) icon = QStringLiteral("input-mouse");
+                else if (ic.contains(QStringLiteral("keyboard"))) icon = QStringLiteral("input-keyboard");
+                else if (ic.contains(QStringLiteral("phone"))) icon = QStringLiteral("phone");
+                else if (ic.contains(QStringLiteral("audio"))) icon = QStringLiteral("audio-speakers");
+            } else if (it.startsWith(QStringLiteral("UUID:"))) {
+                if (it.contains(QStringLiteral("Audio Sink"), Qt::CaseInsensitive)) hasAudio = true;
+                else if (it.contains(QStringLiteral("Handsfree"), Qt::CaseInsensitive) || it.contains(QStringLiteral("Headset"), Qt::CaseInsensitive)) hasCall = true;
+                else if (it.contains(QStringLiteral("Human Interface Device"), Qt::CaseInsensitive)) hasInput = true;
+            }
+        }
+
+        if (modes.isEmpty()) {
+            if (hasAudio) modes.append(QStringLiteral("Audio"));
+            if (hasCall) modes.append(QStringLiteral("Call"));
+            if (hasInput) modes.append(QStringLiteral("Input"));
+        } else {
+            if (hasCall && !modes.first().contains(QStringLiteral("Call"), Qt::CaseInsensitive)) {
+                modes.append(QStringLiteral("Call"));
+            }
+            if (hasAudio && !modes.first().contains(QStringLiteral("Audio"), Qt::CaseInsensitive)) {
+                modes.append(QStringLiteral("Audio"));
+            }
+            if (hasInput) modes.append(QStringLiteral("Input"));
+        }
+
+        QVariantMap dev;
+        dev[QStringLiteral("mac")] = mac;
+        dev[QStringLiteral("name")] = name.isEmpty() ? mac : name;
+        dev[QStringLiteral("battery")] = battery;
+        dev[QStringLiteral("modes")] = modes;
+        dev[QStringLiteral("icon")] = icon;
+        result.append(dev);
+    }
+    m_connectedBluetoothDevices = result;
+}
+
+QString SplashySystemControl::wifiIconName() const {
+    if (!m_wifiEnabled) return QStringLiteral("network-wireless-disabled");
+    if (m_wifiName.isEmpty()) return QStringLiteral("network-wireless-disconnected");
+    if (m_wifiSignal >= 75) return QStringLiteral("network-wireless");
+    if (m_wifiSignal >= 40) return QStringLiteral("network-wireless-connected-75");
+    return QStringLiteral("network-wireless-connected-25");
+}
+
+QString SplashySystemControl::bluetoothIconName() const {
+    if (!m_bluetoothEnabled) return QStringLiteral("bluetooth-disabled");
+    return m_bluetoothConnected ? QStringLiteral("bluetooth-connected") : QStringLiteral("bluetooth");
+}
+
+QString SplashySystemControl::batteryIconName() const {
+    const bool charging = m_batteryStatus.contains(QStringLiteral("Charging"), Qt::CaseInsensitive)
+        && !m_batteryStatus.contains(QStringLiteral("Discharging"), Qt::CaseInsensitive);
+    if (charging) {
+        if (m_batteryPercent >= 85) return QStringLiteral("battery-charging");
+        if (m_batteryPercent >= 40) return QStringLiteral("battery-good-charging");
+        return QStringLiteral("battery-low-charging");
+    }
+    if (m_batteryPercent <= 5) return QStringLiteral("battery-empty");
+    if (m_batteryPercent <= 20) return QStringLiteral("battery-caution");
+    if (m_batteryPercent <= 45) return QStringLiteral("battery-low");
+    if (m_batteryPercent <= 80) return QStringLiteral("battery-good");
+    return QStringLiteral("battery");
+}
+
+QString SplashySystemControl::audioIconName() const {
+    if (m_muted || m_volume <= 0) return QStringLiteral("audio-volume-muted");
+    if (m_volume < 35) return QStringLiteral("audio-volume-low");
+    if (m_volume < 75) return QStringLiteral("audio-volume-medium");
+    return QStringLiteral("audio-volume-high");
+}
+
+QString SplashySystemControl::brightnessIconName() const {
+    if (m_brightness < 35) return QStringLiteral("brightness-low");
+    if (m_brightness < 75) return QStringLiteral("brightness-medium");
+    return QStringLiteral("brightness-high");
 }
 
 void SplashySystemControl::setVolume(int percent) {
@@ -739,13 +1039,45 @@ void SplashySystemControl::toggleSafeEditMode() {
 }
 
 void SplashySystemControl::cyclePowerProfile() {
-    QString next = QStringLiteral("balanced");
-    if (m_powerProfile == QStringLiteral("power-saver")) next = QStringLiteral("balanced");
-    else if (m_powerProfile == QStringLiteral("balanced")) next = QStringLiteral("performance");
-    else next = QStringLiteral("power-saver");
+    stepPowerProfile(1);
+}
+
+void SplashySystemControl::stepPowerProfile(int delta) {
+    static const QStringList order = {
+        QStringLiteral("power-saver"),
+        QStringLiteral("balanced"),
+        QStringLiteral("performance")
+    };
+    int cur = order.indexOf(m_powerProfile);
+    if (cur < 0) cur = 1;
+    const int step = delta >= 0 ? 1 : -1;
+    const int nextIdx = (cur + step + order.size()) % order.size();
+    const QString next = order.at(nextIdx);
     m_powerProfile = next;
-    QProcess::startDetached(QStringLiteral("powerprofilesctl"), {QStringLiteral("set"), next});
+
+    // 1. Call KDE PowerDevil's PowerProfile D-Bus action so KDE applies ALL power-mode hooks
+    //    (screen dimming on power-saver, keyboard backlight, OSD, CPU governor, etc.!)
+    bool sentViaPowerDevil = false;
+    QDBusInterface pd(
+        QStringLiteral("org.kde.Solid.PowerManagement"),
+        QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+        QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+        QDBusConnection::sessionBus());
+    if (pd.isValid()) {
+        pd.setTimeout(300);
+        QDBusMessage rep = pd.call(QDBus::Block, QStringLiteral("setProfile"), next);
+        sentViaPowerDevil = (rep.type() != QDBusMessage::ErrorMessage);
+    }
+    if (!sentViaPowerDevil) {
+        QProcess::startDetached(QStringLiteral("powerprofilesctl"), {QStringLiteral("set"), next});
+    }
     emit updated();
+    // Re-read brightness & profile shortly after PowerDevil adjusts screen brightness for the new profile
+    QTimer::singleShot(350, this, [this]() {
+        readPowerProfile();
+        readBrightness();
+        emit updated();
+    });
 }
 
 void SplashySystemControl::powerAction(const QString &action) {

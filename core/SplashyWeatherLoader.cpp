@@ -7,6 +7,7 @@
 #include <QMetaObject>
 #include <QStandardPaths>
 #include <QThread>
+#include <QTime>
 #include <dlfcn.h>
 
 SplashyWeatherLoader::SplashyWeatherLoader(QObject *parent)
@@ -35,6 +36,32 @@ QString SplashyWeatherLoader::defaultPluginPath() {
     const QString userDefault = home + QStringLiteral("/.local/lib/splashy/WeatherAPI.so");
     if (QFileInfo::exists(userDefault)) return userDefault;
     return userDefault;
+}
+
+QString SplashyWeatherLoader::iconName() const {
+    const QString cond = m_condition.toLower();
+    const QString sym = m_iconSymbol;
+    const int hr = QTime::currentTime().hour();
+    const bool isNight = (hr < 6 || hr >= 20);
+
+    if (sym.contains(QStringLiteral("⚡")) || cond.contains(QStringLiteral("storm")) || cond.contains(QStringLiteral("fırtına")))
+        return QStringLiteral("weather-storm");
+    if (sym.contains(QStringLiteral("❄")) || cond.contains(QStringLiteral("snow")) || cond.contains(QStringLiteral("kar")))
+        return QStringLiteral("weather-snow");
+    if (sym.contains(QStringLiteral("☂")) || cond.contains(QStringLiteral("rain")) || cond.contains(QStringLiteral("shower"))
+        || cond.contains(QStringLiteral("drizzle")) || cond.contains(QStringLiteral("yağmur"))
+        || cond.contains(QStringLiteral("sağanak")) || cond.contains(QStringLiteral("çisenti")))
+        return QStringLiteral("weather-showers");
+    if (sym.contains(QStringLiteral("▒")) || cond.contains(QStringLiteral("fog")) || cond.contains(QStringLiteral("mist"))
+        || cond.contains(QStringLiteral("sis")))
+        return QStringLiteral("weather-fog");
+    if (sym.contains(QStringLiteral("☀")) || cond == QStringLiteral("clear") || cond == QStringLiteral("açık"))
+        return isNight ? QStringLiteral("weather-clear-night") : QStringLiteral("weather-clear");
+    if (sym.contains(QStringLiteral("🌤")) || sym.contains(QStringLiteral("⛅"))
+        || cond.contains(QStringLiteral("partly")) || cond.contains(QStringLiteral("mainly"))
+        || cond.contains(QStringLiteral("parçalı")) || cond.contains(QStringLiteral("çoğunlukla")))
+        return isNight ? QStringLiteral("weather-few-clouds-night") : QStringLiteral("weather-few-clouds");
+    return QStringLiteral("weather-clouds");
 }
 
 void SplashyWeatherLoader::setActive(bool a) {

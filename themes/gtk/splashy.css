@@ -1,0 +1,53 @@
+/* Splashy Suite — Default GTK 3 / GTK 4 Theme (Wired Lain) */
+/* 100% opaque app interior (pure color theme) + Aero-Wired glass headerbar & window frame */
+@define-color window_bg_color #0e0c14;
+@define-color window_fg_color #e8e0f5;
+@define-color view_bg_color #0a080f;
+@define-color view_fg_color #e8e0f5;
+@define-color card_bg_color #372f44;
+@define-color card_fg_color #e8e0f5;
+@define-color dialog_bg_color #0e0c14;
+@define-color dialog_fg_color #e8e0f5;
+@define-color popover_bg_color #231934;
+@define-color popover_fg_color #e8e0f5;
+@define-color headerbar_bg_color #231934;
+@define-color headerbar_fg_color #e8e0f5;
+@define-color headerbar_border_color #857b96;
+@define-color headerbar_backdrop_color #150f22;
+@define-color accent_bg_color #574775;
+@define-color accent_fg_color #e8e0f5;
+@define-color accent_color #bcb4c9;
+@define-color destructive_bg_color #b84a5e;
+@define-color destructive_color #b84a5e;
+@define-color theme_bg_color #0e0c14;
+@define-color theme_fg_color #e8e0f5;
+@define-color theme_base_color #0a080f;
+@define-color theme_text_color #e8e0f5;
+@define-color theme_selected_bg_color #574775;
+@define-color theme_selected_fg_color #e8e0f5;
+@define-color borders #857b96;
+
+window.csd, window.csd decoration {
+  border-radius: 13px;
+}
+
+window.csd decoration {
+  border: 1px solid alpha(#857b96, 0.78);
+  box-shadow: 0 8px 24px alpha(black, 0.42), inset 0 1px 0 alpha(white, 0.16);
+}
+
+headerbar, .titlebar {
+  border-top-left-radius: 13px;
+  border-top-right-radius: 13px;
+  background-color: alpha(#231934, 0.84);
+  background-image: linear-gradient(to bottom, alpha(white, 0.10) 0%, alpha(#231934, 0.86) 46%, alpha(#150f22, 0.90) 100%);
+  border-bottom: 1px solid alpha(#857b96, 0.52);
+  box-shadow: inset 0 1px 0 alpha(white, 0.18);
+  color: #e8e0f5;
+}
+
+headerbar:backdrop, .titlebar:backdrop {
+  background-color: alpha(#150f22, 0.78);
+  background-image: linear-gradient(to bottom, alpha(#150f22, 0.80), alpha(#0e0c14, 0.86));
+  color: #bcb4c9;
+}
