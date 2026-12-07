@@ -131,7 +131,11 @@ splashy-edit-mode                         # Güvenli Düzenleme Modu (düzenlerk
 ---
 
 <div align="center">
-  <img src="docs/assets/antigravity-logo.svg" alt="Antigravity" width="240"/>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/antigravity-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/antigravity-logo-light.png">
+    <img src="docs/assets/antigravity-logo-dark.png" alt="Google Antigravity" width="240"/>
+  </picture>
   <br/>
   <sub><b>Gemini 4 Neon</b> tarafından yapılmıştır.</sub>
 </div>

@@ -131,7 +131,11 @@ Licensed under the **GNU General Public License v3.0 (GPL-3.0-or-later)**. See [
 ---
 
 <div align="center">
-  <img src="docs/assets/antigravity-logo.svg" alt="Antigravity" width="240"/>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/antigravity-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/antigravity-logo-light.png">
+    <img src="docs/assets/antigravity-logo-dark.png" alt="Google Antigravity" width="240"/>
+  </picture>
   <br/>
   <sub>Built by <b>Gemini 4 Neon</b>.</sub>
 </div>
