@@ -241,18 +241,28 @@ void RunnerWindow::paintEvent(QPaintEvent *) {
     grad.setColorAt(1.0, botCol);
     p.fillPath(path, grad);
 
-    if (m_theme.panelGlossOpacity() > 0.01) {
-        QPainterPath glossPath;
-        glossPath.addRoundedRect(QRectF(r.left() + 1, r.top() + 1, r.width() - 2, r.height() * 0.42), rad, rad);
-        QLinearGradient gg(r.topLeft(), QPointF(r.left(), r.top() + r.height() * 0.42));
-        gg.setColorAt(0.0, QColor(255, 255, 255, int(255 * m_theme.panelGlossOpacity())));
+    const double gloss = qBound(0.0, m_theme.runnerGlossOpacity(), 0.6);
+    if (gloss > 0.01) {
+        p.save();
+        p.setClipPath(path);
+        const qreal glossH = r.height() * 0.44;
+        QLinearGradient gg(r.topLeft(), QPointF(r.left(), r.top() + glossH));
+        gg.setColorAt(0.0, QColor(255, 255, 255, int(255 * gloss)));
+        gg.setColorAt(0.55, QColor(255, 255, 255, int(85 * gloss)));
         gg.setColorAt(1.0, QColor(255, 255, 255, 0));
-        p.fillPath(glossPath, gg);
+        p.fillRect(QRectF(r.left(), r.top(), r.width(), glossH), gg);
+
+        // Subtle crisp Aero top specular rim
+        QColor rim(255, 255, 255, qMin(160, int(255 * gloss * 1.35)));
+        p.setPen(QPen(rim, 1.0));
+        p.drawLine(QPointF(r.left() + rad * 0.6, r.top() + 1.0),
+                   QPointF(r.right() - rad * 0.6, r.top() + 1.0));
+        p.restore();
     }
 
     if (m_theme.runnerBorderWidth() > 0) {
         QColor borderCol = m_theme.runnerBorderColor();
-        borderCol.setAlphaF(0.65);
+        borderCol.setAlphaF(0.72);
         p.setPen(QPen(borderCol, m_theme.runnerBorderWidth()));
         p.drawPath(path);
     }

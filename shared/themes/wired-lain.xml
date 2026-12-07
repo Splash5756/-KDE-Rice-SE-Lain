@@ -35,7 +35,7 @@
   <charts barStyle="line" barHeight="5" barSegments="10" lineWidth="1.5" fillArea="true" pieInnerRatio="0.52" showGrid="true"/>
 
   <panel background="#2a1f3d" backgroundBottom="#1c142b" backgroundOpacity="0.82" hoverColor="#3d2f57" activeColor="#574775" borderColor="#685e77" borderWidth="0" cornerRadius="14" glossOpacity="0.0" paddingX="12" paddingY="6" separatorColor="#4c445b"/>
-  <runner background="#231934" backgroundBottom="#150f22" borderColor="#857b96" accent="#dad2e7" backgroundOpacity="0.92" cornerRadius="16" borderWidth="1" prompt="lain@wired:~$"/>
+  <runner background="#231934" backgroundBottom="#150f22" borderColor="#857b96" accent="#dad2e7" backgroundOpacity="0.78" glossOpacity="0.20" cornerRadius="16" borderWidth="1" prompt="lain@wired:~$"/>
   <workspaces activeColor="#ffffff" inactiveColor="#8a829c" underlineColor="#ffffff" showBox="false" underlineWidth="12"/>
   <wired gradTop="#e6e2f0" gradMid="#9e92b5" gradBot="#6b588a" haloHi="#6e6680" haloLo="#3d374a" accent="#7f9ccf"/>
   <windowDecoration radius="13" titleHeight="34" activeOpacity="0.84" inactiveOpacity="0.74" sideBorder="2" bottomBorder="3" borderColor="#9e82d4"/>

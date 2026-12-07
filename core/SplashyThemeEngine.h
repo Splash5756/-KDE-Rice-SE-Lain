@@ -91,6 +91,7 @@ class SplashyThemeEngine : public QObject {
     Q_PROPERTY(QColor runnerBorderColor READ runnerBorderColor NOTIFY themeChanged)
     Q_PROPERTY(QColor runnerAccent READ runnerAccent NOTIFY themeChanged)
     Q_PROPERTY(double runnerOpacity READ runnerOpacity NOTIFY themeChanged)
+    Q_PROPERTY(double runnerGlossOpacity READ runnerGlossOpacity NOTIFY themeChanged)
     Q_PROPERTY(int runnerCornerRadius READ runnerCornerRadius NOTIFY themeChanged)
     Q_PROPERTY(int runnerBorderWidth READ runnerBorderWidth NOTIFY themeChanged)
     Q_PROPERTY(QString runnerPrompt READ runnerPrompt NOTIFY themeChanged)
@@ -229,6 +230,7 @@ public:
     QColor runnerBorderColor() const { return QColor(m_runnerBorderColor).isValid() ? QColor(m_runnerBorderColor) : borderStrong(); }
     QColor runnerAccent() const { return QColor(m_runnerAccent).isValid() ? QColor(m_runnerAccent) : accent(); }
     double runnerOpacity() const { return m_runnerOpacity; }
+    double runnerGlossOpacity() const { return m_runnerGlossOpacity; }
     int runnerCornerRadius() const { return m_runnerCornerRadius; }
     int runnerBorderWidth() const { return m_runnerBorderWidth; }
     QString runnerPrompt() const { return m_runnerPrompt; }
@@ -365,7 +367,8 @@ private:
     QString m_runnerBgBottom = QStringLiteral("#150f22");
     QString m_runnerBorderColor = QStringLiteral("#857b96");
     QString m_runnerAccent = QStringLiteral("#dad2e7");
-    double m_runnerOpacity = 0.92;
+    double m_runnerOpacity = 0.78;
+    double m_runnerGlossOpacity = 0.20;
     int m_runnerCornerRadius = 16;
     int m_runnerBorderWidth = 1;
     QString m_runnerPrompt = QStringLiteral("lain@wired:~$");

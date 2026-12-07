@@ -156,6 +156,7 @@ private:
     QMap<QString, QPushButton *> m_extraColorButtons;
     QMap<QString, QString> m_extraColorValues;
     QDoubleSpinBox *m_runnerOpacitySpin = nullptr;
+    QDoubleSpinBox *m_runnerGlossSpin = nullptr;
     QSpinBox *m_runnerRadiusSpin = nullptr;
     QSpinBox *m_runnerBorderWSpin = nullptr;
     QLineEdit *m_runnerPromptEdit = nullptr;

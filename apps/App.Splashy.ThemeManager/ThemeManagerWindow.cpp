@@ -592,14 +592,17 @@ void ThemeManagerWindow::buildUi() {
         auto *runShape = new QGroupBox(trKey(QStringLiteral("tm_group_panel_shape"), QStringLiteral("Shape & Prompt")));
         auto *runForm = new QFormLayout(runShape);
         m_runnerOpacitySpin = new QDoubleSpinBox(); m_runnerOpacitySpin->setRange(0.25, 1.0); m_runnerOpacitySpin->setSingleStep(0.05);
+        m_runnerGlossSpin = new QDoubleSpinBox(); m_runnerGlossSpin->setRange(0.0, 0.60); m_runnerGlossSpin->setSingleStep(0.02);
         m_runnerRadiusSpin = new QSpinBox(); m_runnerRadiusSpin->setRange(0, 32);
         m_runnerBorderWSpin = new QSpinBox(); m_runnerBorderWSpin->setRange(0, 6);
         m_runnerPromptEdit = new QLineEdit();
         connect(m_runnerOpacitySpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
+        connect(m_runnerGlossSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
         connect(m_runnerRadiusSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
         connect(m_runnerBorderWSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ThemeManagerWindow::onVisualChanged);
         connect(m_runnerPromptEdit, &QLineEdit::textEdited, this, &ThemeManagerWindow::onVisualChanged);
         runForm->addRow(trKey(QStringLiteral("tm_runner_opacity"), QStringLiteral("Window Opacity:")), m_runnerOpacitySpin);
+        runForm->addRow(trKey(QStringLiteral("tm_panel_gloss"), QStringLiteral("Glass / Aero Gloss:")), m_runnerGlossSpin);
         runForm->addRow(trKey(QStringLiteral("tm_panel_radius"), QStringLiteral("Corner Radius (px):")), m_runnerRadiusSpin);
         runForm->addRow(trKey(QStringLiteral("tm_border_width"), QStringLiteral("Border Width (px):")), m_runnerBorderWSpin);
         runForm->addRow(trKey(QStringLiteral("tm_runner_prompt"), QStringLiteral("Prompt Prefix:")), m_runnerPromptEdit);
@@ -1034,6 +1037,7 @@ void ThemeManagerWindow::syncUiFromEngine() {
     setEC(QStringLiteral("runnerBorderColor"), m_engine.runnerBorderColor());
     setEC(QStringLiteral("runnerAccent"), m_engine.runnerAccent());
     m_runnerOpacitySpin->setValue(m_engine.runnerOpacity());
+    m_runnerGlossSpin->setValue(m_engine.runnerGlossOpacity());
     m_runnerRadiusSpin->setValue(m_engine.runnerCornerRadius());
     m_runnerBorderWSpin->setValue(m_engine.runnerBorderWidth());
     m_runnerPromptEdit->setText(m_engine.runnerPrompt());
@@ -1206,6 +1210,7 @@ QString ThemeManagerWindow::generateXmlFromVisuals() const {
         << "\" borderColor=\"" << m_extraColorValues.value(QStringLiteral("runnerBorderColor"), QStringLiteral("#857b96"))
         << "\" accent=\"" << m_extraColorValues.value(QStringLiteral("runnerAccent"), QStringLiteral("#dad2e7"))
         << "\" backgroundOpacity=\"" << QString::number(m_runnerOpacitySpin->value(), 'f', 2)
+        << "\" glossOpacity=\"" << QString::number(m_runnerGlossSpin->value(), 'f', 2)
         << "\" cornerRadius=\"" << m_runnerRadiusSpin->value()
         << "\" borderWidth=\"" << m_runnerBorderWSpin->value()
         << "\" prompt=\"" << m_runnerPromptEdit->text().toHtmlEscaped() << "\"/>\n";
@@ -1350,16 +1355,18 @@ void ThemeManagerWindow::updatePreview() {
     }
 
     if (page == 5) {
-        // Splashy Runner preview
-        styleCard(QStringLiteral("background: qlineargradient(y1:0, y2:1, stop:0 %1, stop:1 %2);")
-                      .arg(m_engine.runnerBg().name(), m_engine.runnerBgBottom().name()),
+        // Splashy Runner preview (with live Aero glass sheen!)
+        const QColor rTop = m_engine.runnerBg().lighter(100 + int(m_engine.runnerGlossOpacity() * 140));
+        styleCard(QStringLiteral("background: qlineargradient(y1:0, y2:1, stop:0 %1, stop:0.42 %2, stop:1 %3);")
+                      .arg(rTop.name(), m_engine.runnerBg().name(), m_engine.runnerBgBottom().name()),
                   qMax(1, m_engine.runnerBorderWidth()), m_engine.runnerBorderColor().name(), m_engine.runnerCornerRadius());
         m_previewTitle->setText(QStringLiteral("<span style='color:%1; font-weight:bold;'>%2</span> <span style='color:%3;'>zen</span><span style='color:%1;'>▌</span>")
                                     .arg(m_engine.runnerAccent().name(), m_engine.runnerPrompt().toHtmlEscaped(), m_engine.text().name()));
         m_previewBody->setText(QStringLiteral("<span style='color:%1; font-weight:bold;'>▸ Zen Browser</span> <span style='color:%2;'>— Launch Application · Meta+Space</span>")
                                    .arg(m_engine.text().name(), m_engine.muted().name()));
-        m_previewFooter->setText(QStringLiteral("<span style='color:%1;'>Opacity %2 · Radius %3px · Border %4px</span>")
-                                     .arg(m_engine.muted().name(), QString::number(m_engine.runnerOpacity(), 'f', 2))
+        m_previewFooter->setText(QStringLiteral("<span style='color:%1;'>Opacity %2 · Gloss %3 · Radius %4px · Border %5px</span>")
+                                     .arg(m_engine.muted().name(), QString::number(m_engine.runnerOpacity(), 'f', 2),
+                                          QString::number(m_engine.runnerGlossOpacity(), 'f', 2))
                                      .arg(m_engine.runnerCornerRadius()).arg(m_engine.runnerBorderWidth()));
         return;
     }

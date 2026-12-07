@@ -31,7 +31,7 @@
 - **Unified Aero-Wired Aesthetics (100% Opaque App Interiors):**
   - **KWin Window Decoration (`Splashy Aero-Wired`)** — Translucent rounded purple-glass titlebar & glowing rim matching `App.Splashy.Runner`, while keeping normal app interiors 100% opaque.
   - **Live-Synced Themes:** Plasma Style (`Splashy-Wired`), `Splashy.colors`, 337 recolorable `Splashy-Icons` SVGs, GTK 3/4, **Alacritty / Konsole / Kitty**, **Fish & Bash prompts**, and the **`wired` Fastfetch CLI** (`--portrait`, `--navi`, `--image`, `--classic`).
-- **Hardware-Accelerated GIF Wallpapers** — `giflib` + Qt6 Scene Graph desktop wallpaper (`KDEAnimatedGifWP`) & lockscreen plugin.
+- **Hardware-Accelerated GIF Wallpapers & Lock Screen Plugin** — `giflib` + Qt6 Scene Graph desktop wallpaper (`KDEAnimatedGifWP`), KDE Plasma 6 animated lock screen GIF plugin (`Wallpaper.Splashy.Animated`), bundled 4K lock screen GIF (`lain_lockscreen_4k.gif`), and matching static 4K wallpaper image (`lain_lockscreen_4k.png`).
 - **Live i18n (`en` / `tr`)** — 574 localized keys with instant hot-switching and community JSON locale support.
 
 ---
@@ -94,6 +94,14 @@ systemctl --user restart plasma-plasmashell
 
 After setup, select **Splashy Wired** (Plasma Style), **Splashy** (Colors), and **Splashy Icons** (Icons) in **System Settings → Colors & Themes**.
 
+### Lock Screen & Animated Wallpapers
+
+`install.sh` automatically installs both wallpaper plugins (`KDEAnimatedGifWP` and `Wallpaper.Splashy.Animated`) and copies the bundled 4K media assets to `~/.local/share/splashy/` (without modifying KDE lock screen settings automatically; note that this suite does **not** include an SDDM/display manager theme):
+
+- **Animated Lock Screen (KDE Screen Locker):** Open **System Settings → Screen Locking → Configure Appearance** and set Wallpaper Type to **Splashy Animated Wallpaper (GIF)** — `~/.local/share/splashy/lockscreen/lain_lockscreen_4k.gif` is loaded automatically.
+- **Static 4K Image:** A matching static 4K PNG (`~/.local/share/splashy/lockscreen/lain_lockscreen_4k.png`) is also included if you want to use it for your lock screen, desktop, or any display manager of your choice.
+- **Animated Desktop Wallpaper:** Right-click the desktop → **Desktop and Wallpaper** → choose **Animated GIF Wallpaper** and pick `~/.local/share/splashy/wallpapers/lain_ascii_4k_fixed_loop.gif`.
+
 ---
 
 ## Components Overview
@@ -105,6 +113,7 @@ After setup, select **Splashy Wired** (Plasma Style), **Splashy** (Colors), and 
 | **Panels (`panels/`)** | `Panel.Splashy.InfoIsland`, `Panel.Splashy.Workspaces`, `Panel.Splashy.AppsIsland`, `Panel.Splashy.SystemIsland` |
 | **Widgets (`widgets/`)** | `SystemInfo`, `ClockWeather`, `MediaPlayer`, `SoundVisualizer`, `Notes`, `QuickRun`, `Design` |
 | **Themes (`themes/`)** | Plasma Style, Color Scheme, KWin QML Decoration (`Splashy Aero-Wired`), GTK 3/4, Alacritty/Konsole/Kitty, Fish/Bash |
+| **Wallpapers & Lockscreen** | `KDEAnimatedGifWP` (`lain_ascii_4k_fixed_loop.gif`), `Wallpaper.Splashy.Animated` (`lain_lockscreen_4k.gif` + static `lain_lockscreen_4k.png`) |
 | **CLI & Tools (`scripts/`)** | `wired`, `splashy-edit-mode` (Safe Edit Mode), `quick-install.sh`, `apply-*.sh`, `check-qml.sh`, `uninstall.sh` |
 
 ---

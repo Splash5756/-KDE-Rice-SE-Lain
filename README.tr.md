@@ -31,7 +31,7 @@
 - **Bütünleşik Aero-Wired Görünüm (Uygulama İçi %100 Opak):**
   - **KWin Pencere Dekorasyonu (`Splashy Aero-Wired`)** — `App.Splashy.Runner` ile birebir uyumlu yarı saydam yuvarlak mor cam başlık çubuğu ve ince kenar parlaması; normal uygulamaların gövdesi %100 opak kalır.
   - **Canlı Senkronize Temalar:** Plasma Stili (`Splashy-Wired`), `Splashy.colors`, otomatik yeniden renklendirilen 337 `Splashy-Icons` SVG simgesi, GTK 3/4, **Alacritty / Konsole / Kitty**, **Fish & Bash prompt'ları** ve **`wired` Fastfetch aracı** (`--portrait`, `--navi`, `--image`, `--classic`).
-- **Donanım Hızlandırmalı GIF Duvar Kağıtları** — `giflib` + Qt6 Scene Graph masaüstü motoru (`KDEAnimatedGifWP`) ve kilit ekranı eklentisi.
+- **Donanım Hızlandırmalı GIF Duvar Kağıtları & Kilit Ekranı Eklentisi** — `giflib` + Qt6 Scene Graph masaüstü duvar kağıdı (`KDEAnimatedGifWP`), KDE Plasma 6 kilit ekranı GIF oynatıcı eklentisi (`Wallpaper.Splashy.Animated`), 4K kilit ekranı GIF'i (`lain_lockscreen_4k.gif`) ve uyumlu statik 4K duvar kağıdı görseli (`lain_lockscreen_4k.png`).
 - **Canlı Çoklu Dil (`tr` / `en`)** — 574 çeviri anahtarı, Plasma'yı yeniden başlatmadan anlık dil değişimi.
 
 ---
@@ -94,6 +94,14 @@ systemctl --user restart plasma-plasmashell
 
 Kurulumdan sonra **Sistem Ayarları → Renkler ve Temalar** bölümünden **Splashy Wired** (Plasma Stili), **Splashy** (Renkler) ve **Splashy Icons** (Simgeler) seçeneklerini aktif edin.
 
+### Kilit Ekranı ve Hareketli Duvar Kağıtları
+
+`install.sh`, hem masaüstü hem kilit ekranı eklentilerini (`KDEAnimatedGifWP` ve `Wallpaper.Splashy.Animated`) otomatik kurar ve 4K görsel/GIF dosyalarını `~/.local/share/splashy/` altına kopyalar (KDE kilit ekranı ayarlarını otomatik değiştirmez; pakette **SDDM / giriş yöneticisi teması bulunmaz**):
+
+- **Hareketli Kilit Ekranı (KDE Ekran Kilitleyici):** **Sistem Ayarları → Ekran Kilitleme → Görünümü Yapılandır** bölümünden Duvar Kağıdı Türünü **Splashy Hareketli Duvar Kağıdı (GIF)** seçin — `~/.local/share/splashy/lockscreen/lain_lockscreen_4k.gif` otomatik yüklenir.
+- **Statik 4K Görsel:** İstersen kilit ekranında, masaüstünde veya kullandığın giriş yöneticisinde kullanabilmen için uyumlu statik 4K görsel (`~/.local/share/splashy/lockscreen/lain_lockscreen_4k.png`) de pakete dahildir.
+- **Hareketli Masaüstü Duvar Kağıdı:** Masaüstüne sağ tık → **Masaüstü ve Duvar Kağıdı** → **Animated GIF Wallpaper** seçip `~/.local/share/splashy/wallpapers/lain_ascii_4k_fixed_loop.gif` dosyasını gösterin.
+
 ---
 
 ## Bileşen Özeti
@@ -105,6 +113,7 @@ Kurulumdan sonra **Sistem Ayarları → Renkler ve Temalar** bölümünden **Spl
 | **Paneller (`panels/`)** | `Panel.Splashy.InfoIsland`, `Panel.Splashy.Workspaces`, `Panel.Splashy.AppsIsland`, `Panel.Splashy.SystemIsland` |
 | **Widget'lar (`widgets/`)** | `SystemInfo`, `ClockWeather`, `MediaPlayer`, `SoundVisualizer`, `Notes`, `QuickRun`, `Design` |
 | **Temalar (`themes/`)** | Plasma Stili, Renk Şeması, KWin QML Dekorasyonu (`Splashy Aero-Wired`), GTK 3/4, Alacritty/Konsole/Kitty, Fish/Bash |
+| **Duvar Kağıdı & Kilit Ekranı** | `KDEAnimatedGifWP` (`lain_ascii_4k_fixed_loop.gif`), `Wallpaper.Splashy.Animated` (`lain_lockscreen_4k.gif` + statik `lain_lockscreen_4k.png`) |
 | **CLI & Araçlar (`scripts/`)** | `wired`, `splashy-edit-mode` (Güvenli Düzenleme Modu), `quick-install.sh`, `apply-*.sh`, `check-qml.sh`, `uninstall.sh` |
 
 ---

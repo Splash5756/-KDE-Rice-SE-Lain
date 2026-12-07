@@ -200,7 +200,7 @@ QString SplashyThemeEngine::builtInDefaultXml() {
   </frame>
   <charts barStyle="line" barHeight="5" barSegments="10" lineWidth="1.5" fillArea="true" pieInnerRatio="0.52" showGrid="true"/>
   <panel background="#2a1f3d" backgroundBottom="#1c142b" backgroundOpacity="0.82" hoverColor="#3d2f57" activeColor="#574775" borderColor="#685e77" borderWidth="0" cornerRadius="14" glossOpacity="0.0" paddingX="12" paddingY="6" separatorColor="#4c445b"/>
-  <runner background="#231934" backgroundBottom="#150f22" borderColor="#857b96" accent="#dad2e7" backgroundOpacity="0.92" cornerRadius="16" borderWidth="1" prompt="lain@wired:~$"/>
+  <runner background="#231934" backgroundBottom="#150f22" borderColor="#857b96" accent="#dad2e7" backgroundOpacity="0.78" glossOpacity="0.20" cornerRadius="16" borderWidth="1" prompt="lain@wired:~$"/>
   <workspaces activeColor="#ffffff" inactiveColor="#8a829c" underlineColor="#ffffff" showBox="false" underlineWidth="12"/>
   <wired gradTop="#e6e2f0" gradMid="#9e92b5" gradBot="#6b588a" haloHi="#6e6680" haloLo="#3d374a" accent="#7f9ccf"/>
   <widgets>
@@ -436,7 +436,8 @@ bool SplashyThemeEngine::parseXml(const QString &xml) {
     m_runnerBgBottom = m_panelBgBottom;
     m_runnerBorderColor = m_colors.value(QStringLiteral("borderStrong"), m_panelBorderColor);
     m_runnerAccent = m_colors.value(QStringLiteral("accent"), QStringLiteral("#dad2e7"));
-    m_runnerOpacity = qBound(0.4, m_panelOpacity + 0.08, 0.98);
+    m_runnerOpacity = 0.78;
+    m_runnerGlossOpacity = 0.20;
     m_runnerCornerRadius = qMax(6, m_panelCornerRadius + 2);
     m_runnerBorderWidth = qMax(1, m_panelBorderWidth);
     m_runnerPrompt = QStringLiteral("lain@wired:~$");
@@ -447,6 +448,7 @@ bool SplashyThemeEngine::parseXml(const QString &xml) {
         if (runnerEl.hasAttribute(QStringLiteral("borderColor"))) m_runnerBorderColor = runnerEl.attribute(QStringLiteral("borderColor"));
         if (runnerEl.hasAttribute(QStringLiteral("accent"))) m_runnerAccent = runnerEl.attribute(QStringLiteral("accent"));
         if (runnerEl.hasAttribute(QStringLiteral("backgroundOpacity"))) m_runnerOpacity = qBound(0.2, runnerEl.attribute(QStringLiteral("backgroundOpacity")).toDouble(), 1.0);
+        if (runnerEl.hasAttribute(QStringLiteral("glossOpacity"))) m_runnerGlossOpacity = qBound(0.0, runnerEl.attribute(QStringLiteral("glossOpacity")).toDouble(), 0.6);
         if (runnerEl.hasAttribute(QStringLiteral("cornerRadius"))) m_runnerCornerRadius = qBound(0, runnerEl.attribute(QStringLiteral("cornerRadius")).toInt(), 32);
         if (runnerEl.hasAttribute(QStringLiteral("borderWidth"))) m_runnerBorderWidth = qBound(0, runnerEl.attribute(QStringLiteral("borderWidth")).toInt(), 6);
         if (runnerEl.hasAttribute(QStringLiteral("prompt"))) m_runnerPrompt = runnerEl.attribute(QStringLiteral("prompt"));
